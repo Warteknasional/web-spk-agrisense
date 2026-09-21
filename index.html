@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Agricultural Monitoring — Poktan Argo Mulyo</title>
+  <meta name="description" content="Dashboard IoT pemetaan lahan pertanian sebagai pendukung keputusan pemilihan komoditas tanam — Kelompok Tani Argo Mulyo, Desa Torongrejo, Kota Batu">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Favicon (leaf emoji as data URI) -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌾</text></svg>">
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- TOAST NOTIFICATIONS                        -->
+  <!-- ═══════════════════════════════════════════ -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- NAVBAR                                     -->
+  <!-- ═══════════════════════════════════════════ -->
+  <nav class="navbar" id="navbar">
+    <div class="container">
+      <a href="#" class="navbar__brand">
+        <span class="navbar__brand-icon">🌾</span>
+        <span>AgriSense</span>
+      </a>
+
+      <button class="navbar__toggle" id="navToggle" aria-label="Toggle menu">☰</button>
+
+      <ul class="navbar__links" id="navLinks">
+        <li><a href="#peta">Peta</a></li>
+        <li><a href="#kontrol">Data</a></li>
+        <li><a href="#tabel">Tabel</a></li>
+        <li><a href="#grafik">Grafik</a></li>
+        <li><a href="#rekomendasi">SPK</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- HERO / SUMMARY                             -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section class="hero" id="hero">
+    <div class="container">
+      <h1 class="hero__title">Smart Agricultural Monitoring</h1>
+      <p class="hero__subtitle">
+        Sistem pemetaan lahan pertanian IoT sebagai pendukung keputusan pemilihan
+        komoditas tanam — Poktan Argo Mulyo, Desa Torongrejo, Kota Batu.
+      </p>
+
+      <div class="summary-cards animate-on-scroll">
+        <!-- Card: Total Plot -->
+        <div class="summary-card">
+          <div class="summary-card__icon">📍</div>
+          <div class="summary-card__value" id="summaryPlots">—</div>
+          <div class="summary-card__label">Total Plot</div>
+        </div>
+
+        <!-- Card: Avg Moisture -->
+        <div class="summary-card">
+          <div class="summary-card__icon">💧</div>
+          <div class="summary-card__value" id="summaryMoisture">—</div>
+          <div class="summary-card__label">Rata-rata Kel. Tanah</div>
+          <span class="summary-card__badge" id="badgeMoisture"></span>
+        </div>
+
+        <!-- Card: Avg pH -->
+        <div class="summary-card">
+          <div class="summary-card__icon">⚗️</div>
+          <div class="summary-card__value" id="summaryPH">—</div>
+          <div class="summary-card__label">Rata-rata pH Tanah</div>
+          <span class="summary-card__badge" id="badgePH"></span>
+        </div>
+
+        <!-- Card: Avg Light -->
+        <div class="summary-card">
+          <div class="summary-card__icon">☀️</div>
+          <div class="summary-card__value" id="summaryLight">—</div>
+          <div class="summary-card__label">Rata-rata Cahaya (lux)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- SECTION: PETA SEBARAN LAHAN               -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section class="section" id="peta">
+    <div class="container">
+      <div class="section__header animate-on-scroll">
+        <h2 class="section__title">
+          <span class="section__title-icon">🗺️</span>
+          Peta Sebaran Lahan
+        </h2>
+        <p class="section__desc">
+          Citra satelit Esri World Imagery — klik marker untuk melihat nilai sensor terakhir tiap plot.
+        </p>
+      </div>
+
+      <div class="map-wrapper animate-on-scroll">
+        <div id="map"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- SECTION: KONTROL DATA                      -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section class="section" id="kontrol">
+    <div class="container">
+      <div class="section__header animate-on-scroll">
+        <h2 class="section__title">
+          <span class="section__title-icon">📂</span>
+          Kontrol Data
+        </h2>
+        <p class="section__desc">
+          Upload file CSV dari ESP32 MicroSD card. Format: timestamp, lat, lon, soil_moisture, ph, light_intensity
+        </p>
+      </div>
+
+      <!-- Upload Zone -->
+      <div class="upload-zone animate-on-scroll" id="uploadZone">
+        <div class="upload-zone__icon">📁</div>
+        <div class="upload-zone__text">Klik atau seret file CSV ke sini</div>
+        <div class="upload-zone__hint">Format: .csv — Maks 50MB — Kolom wajib: timestamp, lat, lon, soil_moisture, ph, light_intensity</div>
+        <input type="file" id="csvFileInput" accept=".csv,.txt">
+      </div>
+
+      <!-- File Status -->
+      <div id="fileStatus"></div>
+
+      <!-- Filter Controls -->
+      <div class="controls-bar animate-on-scroll">
+        <div class="control-group">
+          <label for="filterPlot">Plot</label>
+          <select id="filterPlot">
+            <option value="">Semua Plot</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="filterDateStart">Tanggal Awal</label>
+          <input type="date" id="filterDateStart">
+        </div>
+
+        <div class="control-group">
+          <label for="filterDateEnd">Tanggal Akhir</label>
+          <input type="date" id="filterDateEnd">
+        </div>
+
+        <div class="control-group" style="align-self: flex-end;">
+          <button class="btn btn--danger" id="btnReset">🔄 Reset Filter</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- SECTION: TABEL DATA HISTORIS               -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section class="section" id="tabel">
+    <div class="container">
+      <div class="section__header animate-on-scroll">
+        <h2 class="section__title">
+          <span class="section__title-icon">📋</span>
+          Data Historis
+        </h2>
+        <p class="section__desc">
+          Tabel sensor sortable per kolom — klik header kolom untuk mengurutkan. Klik tombol Export untuk mengunduh data.
+        </p>
+      </div>
+
+      <div class="animate-on-scroll" id="tableContainer">
+        <!-- Table rendered by table.js -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- SECTION: GRAFIK TREN                       -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section class="section" id="grafik">
+    <div class="container">
+      <div class="section__header animate-on-scroll">
+        <h2 class="section__title">
+          <span class="section__title-icon">📈</span>
+          Grafik Tren Parameter
+        </h2>
+        <p class="section__desc">
+          Visualisasi tren kelembapan tanah, pH, intensitas cahaya, dan data cuaca terhadap waktu.
+        </p>
+      </div>
+
+      <!-- Weather Card -->
+      <div class="animate-on-scroll" id="weatherCard">
+        <!-- Rendered by weather.js -->
+      </div>
+
+      <!-- Charts Grid -->
+      <div class="animate-on-scroll" id="chartsContainer">
+        <!-- Rendered by charts.js -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- SECTION: REKOMENDASI SPK                   -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section class="section" id="rekomendasi">
+    <div class="container">
+      <div class="section__header animate-on-scroll">
+        <h2 class="section__title">
+          <span class="section__title-icon">🧮</span>
+          Rekomendasi Komoditas — SPK Fuzzy TOPSIS
+        </h2>
+        <p class="section__desc">
+          Ranking komoditas tanam berdasarkan analisis Fuzzy TOPSIS terhadap data sensor dan kondisi cuaca.
+          Bobot kriteria: Kelembapan Tanah (30%), pH (30%), Cahaya (20%), Kelembapan Udara (20%).
+        </p>
+      </div>
+
+      <div class="spk-results animate-on-scroll">
+        <!-- Ranking List -->
+        <div id="spkRanking">
+          <!-- Rendered by spk.js -->
+        </div>
+
+        <!-- Detail / Radar Chart -->
+        <div id="spkDetail">
+          <div class="spk-detail">
+            <div class="spk-detail__title">📊 Perbandingan Kriteria (Top 5)</div>
+            <div class="empty-state" style="padding: 2rem;">
+              <div class="empty-state__icon">📊</div>
+              <div class="empty-state__text">Menunggu analisis</div>
+              <div class="empty-state__hint">Grafik radar akan muncul setelah data di-upload.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- FOOTER                                     -->
+  <!-- ═══════════════════════════════════════════ -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer__inner">
+        <div class="footer__text">
+          🌾 <strong>AgriSense</strong> — Smart Agricultural Sensing & Monitoring Device
+        </div>
+        <div class="footer__attribution">
+          Tugas Akhir D3 — Pengembangan Alat IoT untuk Pemetaan Lahan Pertanian
+          sebagai Pendukung Keputusan Pemilihan Komoditas Tanam
+          di Kelompok Tani Argo Mulyo, Desa Torongrejo, Kota Batu
+          <br>
+          Data cuaca: <a href="https://open-meteo.com" target="_blank">Open-Meteo</a> |
+          Peta: <a href="https://www.esri.com" target="_blank">Esri World Imagery</a> |
+          SPK: Fuzzy TOPSIS
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- CDN LIBRARIES (loaded before modules)      -->
+  <!-- ═══════════════════════════════════════════ -->
+  
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- Turf.js — geospatial computation -->
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js"></script>
+
+  <!-- PapaParse — CSV parser -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+  <!-- Chart.js 4 + date-fns adapter for time axis -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+
+  <!-- Application modules -->
+  <script type="module" src="js/main.js"></script>
+
+</body>
+</html>
