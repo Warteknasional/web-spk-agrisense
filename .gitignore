@@ -1,3 +1,6 @@
+# Data files (CSV sensor data — not uploaded)
+data/
+
 # OS files
 .DS_Store
 Thumbs.db
