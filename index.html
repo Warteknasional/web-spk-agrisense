@@ -134,6 +134,14 @@
         <input type="file" id="csvFileInput" accept=".csv,.txt">
       </div>
 
+      <!-- Sample Data Button -->
+      <div class="sample-data-bar animate-on-scroll" style="margin-top: var(--space-md); display: flex; align-items: center; gap: var(--space-md); flex-wrap: wrap;">
+        <button class="btn btn--primary" id="btnLoadSample">📄 Muat Data Sampel</button>
+        <span style="color: var(--clr-text-muted); font-size: var(--font-size-sm);">
+          Belum punya data? Klik untuk memuat data contoh dari 5 plot lahan (80 data point).
+        </span>
+      </div>
+
       <!-- File Status -->
       <div id="fileStatus"></div>
 
@@ -289,7 +297,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
 
   <!-- Application modules -->
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=2"></script>
 
 </body>
 </html>

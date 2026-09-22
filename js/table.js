@@ -34,9 +34,15 @@ export function renderTable(data, containerId) {
 
 /**
  * Update table with new filtered data.
+ * Auto-initializes container if renderTable hasn't been called yet.
  * @param {Object[]} data
  */
 export function updateTable(data) {
+  // Auto-init container if not set — handles case where main.js
+  // calls updateTable() directly without calling renderTable() first
+  if (!tableContainer) {
+    tableContainer = document.getElementById('tableContainer');
+  }
   currentData = [...data];
   currentPage = 1;
   sortData();
