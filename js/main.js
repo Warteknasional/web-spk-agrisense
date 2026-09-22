@@ -6,7 +6,7 @@
  */
 
 import { parseCSVFile, exportToCSV, getPlotIds, filterData, getLatestPerPlot, computeSummary } from './parser.js';
-import { initMap, updateMarkers } from './map.js';
+import { initMap, updateMarkers } from './map.js?v=2';
 import { fetchWeather, renderWeatherCard } from './weather.js';
 import { calculateFuzzyTopsis, renderSPKResults, DEFAULT_WEIGHTS } from './spk.js';
 import { renderTable, updateTable } from './table.js';
@@ -36,6 +36,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Setup upload zone
   setupUploadZone();
+
+  // Setup sample data button
+  setupSampleDataButton();
 
   // Setup filter controls
   setupFilters();
@@ -90,6 +93,34 @@ function setupUploadZone() {
     dropzone.classList.remove('dragover');
     const file = e.dataTransfer.files[0];
     if (file) handleFileUpload(file);
+  });
+}
+
+/**
+ * Setup the "Load Sample Data" button.
+ * Fetches data/sample.csv and processes it as if uploaded.
+ */
+function setupSampleDataButton() {
+  const btn = document.getElementById('btnLoadSample');
+  if (!btn) return;
+
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Memuat...';
+    try {
+      const response = await fetch('data/sample.csv');
+      if (!response.ok) throw new Error('File sample.csv tidak ditemukan.');
+      const text = await response.text();
+      // Create a File-like Blob for the parser
+      const blob = new Blob([text], { type: 'text/csv' });
+      const file = new File([blob], 'sample.csv', { type: 'text/csv' });
+      await handleFileUpload(file);
+    } catch (e) {
+      showToast('error', `Gagal memuat data sampel: ${e.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '📄 Muat Data Sampel';
+    }
   });
 }
 
@@ -216,18 +247,9 @@ async function applyFilters() {
 
 async function updateDashboard() {
   const data = state.filteredData;
-
-  // 1. Update summary cards
-  updateSummaryCards(data);
-
-  // 2. Update map markers
   const latestPerPlot = getLatestPerPlot(data);
-  updateMarkers(latestPerPlot);
 
-  // 3. Update data table
-  updateTable(data);
-
-  // 4. Fetch weather data (use first plot's coordinates)
+  // 1. Fetch weather data (use first plot's coordinates)
   if (latestPerPlot.length > 0) {
     const firstPlot = latestPerPlot[0];
     try {
@@ -236,6 +258,16 @@ async function updateDashboard() {
       console.warn('Weather fetch failed:', e);
     }
   }
+
+  // 2. Update summary cards
+  updateSummaryCards(data);
+
+  // 3. Update map markers (pass full data for per-plot stats + crop recommendations)
+  const weatherHumidity = state.weatherData?.avgHumidity ?? 70;
+  updateMarkers(latestPerPlot, data, weatherHumidity);
+
+  // 4. Update data table
+  updateTable(data);
 
   // 5. Render weather card
   const weatherContainer = document.getElementById('weatherCard');
@@ -266,12 +298,12 @@ function updateSummaryCards(data) {
   const moistBadge = document.getElementById('badgeMoisture');
   if (moistVal) moistVal.textContent = `${summary.avgMoisture}%`;
   if (moistBadge) {
-    if (summary.avgMoisture < 30) {
-      moistBadge.textContent = 'Kering';
-      moistBadge.className = 'summary-card__badge badge--warning';
-    } else if (summary.avgMoisture < 15) {
+    if (summary.avgMoisture < 15) {
       moistBadge.textContent = 'Kritis';
       moistBadge.className = 'summary-card__badge badge--danger';
+    } else if (summary.avgMoisture < 30) {
+      moistBadge.textContent = 'Kering';
+      moistBadge.className = 'summary-card__badge badge--warning';
     } else {
       moistBadge.textContent = 'Normal';
       moistBadge.className = 'summary-card__badge badge--good';
