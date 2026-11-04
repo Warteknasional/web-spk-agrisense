@@ -311,7 +311,7 @@ async function updateHudForPlot(plotId) {
   // Resolve telemetry readings (DEMO vs REAL)
   let telemetry = {};
   if (state.isDemo) {
-    telemetry = state.demoTelemetry[plotId] || state.demoTelemetry.argo_01;
+    telemetry = { ...(state.demoTelemetry[plotId] || state.demoTelemetry.argo_01) };
   } else {
     // Look up latest reading from uploaded CSV for this plot
     const plotRows = state.rawData.filter(r => r.plot_id === plotId);
