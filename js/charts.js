@@ -1,7 +1,7 @@
 /**
  * charts.js — Chart.js Trend Graphs
  * 
- * Renders time-series line charts for each sensor parameter
+ * Renders time-series line charts for sensor and weather parameters
  * using Chart.js 4 with date-fns adapter for time axis.
  */
 
@@ -10,11 +10,10 @@ const chartInstances = {};
 
 // Chart color palette
 const CHART_COLORS = {
-  soil_moisture:   { border: '#2ecc71', bg: 'rgba(46, 204, 113, 0.15)' },
-  ph:              { border: '#3498db', bg: 'rgba(52, 152, 219, 0.15)' },
-  light_intensity: { border: '#f39c12', bg: 'rgba(243, 156, 18, 0.15)' },
-  temperature:     { border: '#e74c3c', bg: 'rgba(231, 76, 60, 0.15)' },
-  humidity:        { border: '#9b59b6', bg: 'rgba(155, 89, 182, 0.15)' }
+  soil_moisture: { border: '#10B981', bg: 'rgba(16, 185, 129, 0.15)' },
+  ph:            { border: '#3B82F6', bg: 'rgba(59, 130, 246, 0.15)' },
+  temperature:   { border: '#EF4444', bg: 'rgba(239, 68, 68, 0.15)' },
+  humidity:      { border: '#8B5CF6', bg: 'rgba(139, 92, 246, 0.15)' }
 };
 
 // Chart.js default styling for dark theme
@@ -40,7 +39,7 @@ const CHART_DEFAULTS = {
       backgroundColor: 'rgba(15, 30, 20, 0.9)',
       titleColor: '#e8f0eb',
       bodyColor: '#8fa89a',
-      borderColor: 'rgba(46, 204, 113, 0.2)',
+      borderColor: 'rgba(16, 185, 129, 0.25)',
       borderWidth: 1,
       cornerRadius: 8,
       padding: 12,
@@ -61,7 +60,7 @@ const CHART_DEFAULTS = {
         }
       },
       grid: {
-        color: 'rgba(46, 204, 113, 0.05)',
+        color: 'rgba(16, 185, 129, 0.06)',
         drawBorder: false
       },
       ticks: {
@@ -72,7 +71,7 @@ const CHART_DEFAULTS = {
     },
     y: {
       grid: {
-        color: 'rgba(46, 204, 113, 0.05)',
+        color: 'rgba(16, 185, 129, 0.06)',
         drawBorder: false
       },
       ticks: {
@@ -99,10 +98,10 @@ const CHART_DEFAULTS = {
 };
 
 /**
- * Render all trend charts for sensor data.
- * @param {Object[]} data - Parsed sensor data (filtered or full)
- * @param {string} containerId - DOM element ID for chart grid
- * @param {Object|null} weatherData - Weather data from Open-Meteo (for temp/humidity charts)
+ * Render all trend charts for sensor data and weather.
+ * @param {Object[]} data - Parsed sensor data
+ * @param {string} containerId - DOM element ID
+ * @param {Object|null} weatherData - Weather data from Open-Meteo
  */
 export function renderCharts(data, containerId, weatherData = null) {
   const container = document.getElementById(containerId);
@@ -117,7 +116,7 @@ export function renderCharts(data, containerId, weatherData = null) {
       <div class="empty-state">
         <div class="empty-state__icon">📈</div>
         <div class="empty-state__text">Belum ada data untuk grafik</div>
-        <div class="empty-state__hint">Upload file CSV terlebih dahulu.</div>
+        <div class="empty-state__hint">Upload file CSV terlebih dahulu atau aktifkan mode demo.</div>
       </div>
     `;
     return;
@@ -130,19 +129,15 @@ export function renderCharts(data, containerId, weatherData = null) {
   container.innerHTML = `
     <div class="charts-grid">
       <div class="chart-card">
-        <div class="chart-card__title">🌡️ Kelembapan Tanah (%)</div>
+        <div class="chart-card__title">💧 Kelembapan Tanah (%)</div>
         <div style="height: 280px;"><canvas id="chartMoisture"></canvas></div>
       </div>
       <div class="chart-card">
         <div class="chart-card__title">⚗️ pH Tanah</div>
         <div style="height: 280px;"><canvas id="chartPH"></canvas></div>
       </div>
-      <div class="chart-card">
-        <div class="chart-card__title">☀️ Intensitas Cahaya (lux)</div>
-        <div style="height: 280px;"><canvas id="chartLight"></canvas></div>
-      </div>
-      <div class="chart-card">
-        <div class="chart-card__title">🌦️ Cuaca (Suhu & Kelembapan Udara)</div>
+      <div class="chart-card chart-card--wide">
+        <div class="chart-card__title">🌦️ Cuaca Lingkungan (Suhu Udara & Kelembapan Udara)</div>
         <div style="height: 280px;"><canvas id="chartWeather"></canvas></div>
       </div>
     </div>
@@ -150,8 +145,7 @@ export function renderCharts(data, containerId, weatherData = null) {
 
   // Render each chart
   renderSensorChart('chartMoisture', plots, 'soil_moisture', 'Kelembapan (%)', plotIds);
-  renderSensorChart('chartPH', plots, 'ph', 'pH', plotIds);
-  renderSensorChart('chartLight', plots, 'light_intensity', 'Intensitas (lux)', plotIds);
+  renderSensorChart('chartPH', plots, 'ph', 'pH Tanah', plotIds);
   renderWeatherChart('chartWeather', weatherData);
 }
 
@@ -162,7 +156,6 @@ function renderSensorChart(canvasId, plotGroups, field, yLabel, plotIds) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
 
-  // Generate unique colors for each plot
   const plotColors = generatePlotColors(plotIds.length);
 
   const datasets = plotIds.map((plotId, idx) => {
@@ -177,13 +170,10 @@ function renderSensorChart(canvasId, plotGroups, field, yLabel, plotIds) {
       data: dataPoints,
       borderColor: plotColors[idx].border,
       backgroundColor: plotColors[idx].bg,
-      fill: plotIds.length === 1, // Fill only if single plot
+      fill: plotIds.length === 1,
       pointBackgroundColor: plotColors[idx].border
     };
   });
-
-  // Add reference lines for optimal range hints
-  const annotations = getAnnotations(field);
 
   const config = {
     type: 'line',
@@ -216,18 +206,16 @@ function renderWeatherChart(canvasId, weatherData) {
   if (!canvas) return;
 
   if (!weatherData || !weatherData.hourly || weatherData.hourly.time.length === 0) {
-    // Show placeholder
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#5a7466';
     ctx.font = '14px Inter';
     ctx.textAlign = 'center';
-    ctx.fillText('Data cuaca akan ditampilkan setelah upload CSV', canvas.width / 2, canvas.height / 2);
+    ctx.fillText('Data cuaca akan ditampilkan setelah pengambilan data API selesai', canvas.width / 2, canvas.height / 2);
     return;
   }
 
   const { time, temperature, humidity } = weatherData.hourly;
 
-  // Sample every 3 hours to avoid overcrowding
   const step = 3;
   const sampledTime = time.filter((_, i) => i % step === 0);
   const sampledTemp = temperature.filter((_, i) => i % step === 0);
@@ -235,7 +223,7 @@ function renderWeatherChart(canvasId, weatherData) {
 
   const datasets = [
     {
-      label: 'Suhu (°C)',
+      label: 'Suhu Udara (°C)',
       data: sampledTime.map((t, i) => ({ x: new Date(t), y: sampledTemp[i] })),
       borderColor: CHART_COLORS.temperature.border,
       backgroundColor: CHART_COLORS.temperature.bg,
@@ -269,7 +257,7 @@ function renderWeatherChart(canvasId, weatherData) {
           title: {
             display: true,
             text: 'Suhu (°C)',
-            color: '#e74c3c',
+            color: '#ef4444',
             font: { family: 'Inter', size: 12 }
           }
         },
@@ -278,8 +266,8 @@ function renderWeatherChart(canvasId, weatherData) {
           position: 'right',
           title: {
             display: true,
-            text: 'Kelembapan (%)',
-            color: '#9b59b6',
+            text: 'Kelembapan Udara (%)',
+            color: '#8b5cf6',
             font: { family: 'Inter', size: 12 }
           },
           grid: { drawOnChartArea: false }
@@ -291,10 +279,6 @@ function renderWeatherChart(canvasId, weatherData) {
   chartInstances[canvasId] = new Chart(canvas, config);
 }
 
-/**
- * Group data rows by plot_id.
- * @returns {Object} { plotId: rows[] }
- */
 function groupByPlot(data) {
   const groups = {};
   data.forEach(row => {
@@ -304,43 +288,19 @@ function groupByPlot(data) {
   return groups;
 }
 
-/**
- * Generate distinct colors for each plot.
- */
 function generatePlotColors(count) {
   const baseColors = [
-    { border: '#2ecc71', bg: 'rgba(46, 204, 113, 0.15)' },
-    { border: '#3498db', bg: 'rgba(52, 152, 219, 0.15)' },
-    { border: '#f39c12', bg: 'rgba(243, 156, 18, 0.15)' },
-    { border: '#e74c3c', bg: 'rgba(231, 76, 60, 0.15)' },
-    { border: '#9b59b6', bg: 'rgba(155, 89, 182, 0.15)' },
-    { border: '#1abc9c', bg: 'rgba(26, 188, 156, 0.15)' },
-    { border: '#e67e22', bg: 'rgba(230, 126, 34, 0.15)' },
-    { border: '#2c3e50', bg: 'rgba(44, 62, 80, 0.15)' }
+    { border: '#10B981', bg: 'rgba(16, 185, 129, 0.15)' },
+    { border: '#3B82F6', bg: 'rgba(59, 130, 246, 0.15)' },
+    { border: '#F59E0B', bg: 'rgba(245, 158, 11, 0.15)' },
+    { border: '#EF4444', bg: 'rgba(239, 68, 68, 0.15)' },
+    { border: '#8B5CF6', bg: 'rgba(139, 92, 246, 0.15)' },
+    { border: '#14B8A6', bg: 'rgba(20, 184, 166, 0.15)' }
   ];
 
   return Array.from({ length: count }, (_, i) => baseColors[i % baseColors.length]);
 }
 
-/**
- * Get annotation config for reference lines (optimal ranges).
- * Currently not used with basic Chart.js (needs annotation plugin).
- * Kept as data source for future enhancement.
- */
-function getAnnotations(field) {
-  const ranges = {
-    soil_moisture:   { low: 30, high: 70, label: 'Optimal' },
-    ph:              { low: 5.5, high: 7.5, label: 'Optimal' },
-    light_intensity: { low: 400, high: 1000, label: 'Optimal' }
-  };
-  return ranges[field] || null;
-}
-
-/**
- * Update charts with new data (called when filters change).
- * @param {Object[]} data
- * @param {Object|null} weatherData
- */
 export function updateCharts(data, containerId, weatherData = null) {
   renderCharts(data, containerId, weatherData);
 }

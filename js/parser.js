@@ -3,20 +3,23 @@
  * 
  * Handles file upload, drag-and-drop, CSV parsing with column validation,
  * and CSV export functionality. All processing is client-side.
+ * 
+ * Sesuai format baru metodologi TA:
+ * Kolom wajib: timestamp, plot_id, lat, lon, soil_moisture, ph
+ * Kolom warisan/tambahan otomatis diabaikan dengan peringatan.
  */
 
-// Required CSV columns (from ESP32 data logger)
-const REQUIRED_COLUMNS = ['timestamp', 'lat', 'lon', 'soil_moisture', 'ph', 'light_intensity'];
+import { getPlotFeatures } from './map.js';
 
-// Optional but recognized columns
-const OPTIONAL_COLUMNS = ['plot_id'];
+// Kolom wajib CSV ESP32
+export const REQUIRED_COLUMNS = ['timestamp', 'plot_id', 'lat', 'lon', 'soil_moisture', 'ph'];
 
 /**
  * Parse a CSV file using PapaParse.
  * Validates required columns and data types.
  * 
  * @param {File} file - The CSV file to parse
- * @returns {Promise<{data: Object[], columns: string[], errors: string[]}>}
+ * @returns {Promise<{data: Object[], columns: string[], warnings: string[]}>}
  */
 export function parseCSVFile(file) {
   return new Promise((resolve, reject) => {
@@ -68,7 +71,7 @@ export function parseCSVFile(file) {
  */
 function validateParsedData(parseResult) {
   const { data, meta, errors: parseErrors } = parseResult;
-  const columns = meta.fields.map(f => f.toLowerCase().trim());
+  const rawFields = meta.fields ? meta.fields.map(f => f.toLowerCase().trim()) : [];
   const warnings = [];
 
   // Check for PapaParse errors
@@ -85,23 +88,36 @@ function validateParsedData(parseResult) {
     throw new Error('File CSV kosong — tidak ada data yang ditemukan.');
   }
 
-  // Check required columns
-  const missingCols = REQUIRED_COLUMNS.filter(col => !columns.includes(col));
-  if (missingCols.length > 0) {
+  // Check backward compatibility: any extra/deprecated columns are ignored with warning
+  const extraCols = rawFields.filter(col => !REQUIRED_COLUMNS.includes(col));
+  if (extraCols.length > 0) {
+    warnings.push(`Kolom tambahan diabaikan: ${extraCols.join(', ')} (hanya kolom sensor resmi yang diproses).`);
+  }
+
+  // Check essential numeric & coordinate columns
+  const baseEssential = ['timestamp', 'lat', 'lon', 'soil_moisture', 'ph'];
+  const missingBase = baseEssential.filter(col => !rawFields.includes(col));
+  if (missingBase.length > 0) {
     throw new Error(
-      `Kolom wajib tidak ditemukan: ${missingCols.join(', ')}.\n` +
-      `Kolom yang tersedia: ${columns.join(', ')}.\n` +
-      `Format yang diharapkan: ${REQUIRED_COLUMNS.join(', ')}`
+      `Kolom wajib tidak ditemukan: ${missingBase.join(', ')}.\n` +
+      `Kolom yang tersedia: ${rawFields.join(', ')}.\n` +
+      `Format wajib: ${REQUIRED_COLUMNS.join(', ')}`
     );
   }
 
+  // If plot_id column is missing, warn that it will be inferred from coordinates
+  const hasPlotIdCol = rawFields.includes('plot_id');
+  if (!hasPlotIdCol) {
+    warnings.push('Kolom plot_id tidak ditemukan pada CSV — plot dipasangkan otomatis berdasarkan koordinat poligon.');
+  }
+
   // Clean and validate each row
-  let validRows = [];
+  const validRows = [];
   let skippedRows = 0;
 
   data.forEach((row, idx) => {
     // Skip entirely empty rows
-    if (REQUIRED_COLUMNS.every(col => row[col] === null || row[col] === undefined || row[col] === '')) {
+    if (baseEssential.every(col => row[col] === null || row[col] === undefined || row[col] === '')) {
       skippedRows++;
       return;
     }
@@ -127,7 +143,7 @@ function validateParsedData(parseResult) {
 
   return {
     data: validRows,
-    columns: REQUIRED_COLUMNS.concat(OPTIONAL_COLUMNS.filter(c => columns.includes(c))),
+    columns: REQUIRED_COLUMNS,
     warnings
   };
 }
@@ -155,7 +171,7 @@ function cleanRow(row, index) {
   if (isNaN(lon) || lon < -180 || lon > 180) return null;
   cleaned.lon = lon;
 
-  // Soil moisture — percentage 0-100 (allow slight over)
+  // Soil moisture — percentage 0-100 (allow small sensor margin)
   const sm = parseFloat(row.soil_moisture);
   if (isNaN(sm) || sm < 0 || sm > 110) return null;
   cleaned.soil_moisture = Math.min(sm, 100);
@@ -165,21 +181,37 @@ function cleanRow(row, index) {
   if (isNaN(ph) || ph < 0 || ph > 14) return null;
   cleaned.ph = ph;
 
-  // Light intensity — non-negative
-  const li = parseFloat(row.light_intensity);
-  if (isNaN(li) || li < 0) return null;
-  cleaned.light_intensity = li;
-
-  // Optional: plot_id
-  if (row.plot_id !== undefined && row.plot_id !== null && row.plot_id !== '') {
+  // Determine plot_id: use provided value or fallback to point-in-polygon
+  if (row.plot_id !== undefined && row.plot_id !== null && String(row.plot_id).trim() !== '') {
     cleaned.plot_id = String(row.plot_id).trim();
   } else {
-    // Auto-generate plot ID from coordinates
-    cleaned.plot_id = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+    cleaned.plot_id = inferPlotFromCoordinates(lat, lon);
   }
 
   cleaned._rowIndex = index;
   return cleaned;
+}
+
+/**
+ * Infer plot_id from coordinates using Turf.js booleanPointInPolygon.
+ * Fallback to nearest coordinate string if not inside any polygon.
+ */
+function inferPlotFromCoordinates(lat, lon) {
+  try {
+    const plotFeatures = getPlotFeatures();
+    if (plotFeatures && plotFeatures.size > 0 && typeof turf !== 'undefined') {
+      const pt = turf.point([lon, lat]);
+      for (const [plotId, feature] of plotFeatures.entries()) {
+        if (turf.booleanPointInPolygon(pt, feature)) {
+          return plotId;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Point-in-polygon evaluation failed:', err);
+  }
+
+  return `${lat.toFixed(4)},${lon.toFixed(4)}`;
 }
 
 /**
@@ -188,7 +220,7 @@ function cleanRow(row, index) {
  * @param {Object[]} data - Array of row objects
  * @param {string} filename - Output filename
  */
-export function exportToCSV(data, filename = 'data_export.csv') {
+export function exportToCSV(data, filename = 'sensor_data.csv') {
   if (!data || data.length === 0) {
     throw new Error('Tidak ada data untuk di-export.');
   }
@@ -249,7 +281,7 @@ export function filterData(data, plotId = null, startDate = null, endDate = null
 }
 
 /**
- * Get the latest reading per plot (for map markers).
+ * Get the latest reading per plot.
  * @param {Object[]} data
  * @returns {Object[]} One row per plot (the most recent)
  */
@@ -265,24 +297,22 @@ export function getLatestPerPlot(data) {
 /**
  * Compute averages for summary cards.
  * @param {Object[]} data
- * @returns {{totalPlots: number, avgMoisture: number, avgPh: number, avgLight: number}}
+ * @returns {{totalPlots: number, avgMoisture: number, avgPh: number}}
  */
 export function computeSummary(data) {
   if (data.length === 0) {
-    return { totalPlots: 0, avgMoisture: 0, avgPh: 0, avgLight: 0 };
+    return { totalPlots: 0, avgMoisture: 0, avgPh: 0 };
   }
 
   const plots = new Set(data.map(r => r.plot_id));
   const sum = data.reduce((acc, r) => ({
     moisture: acc.moisture + r.soil_moisture,
-    ph: acc.ph + r.ph,
-    light: acc.light + r.light_intensity
-  }), { moisture: 0, ph: 0, light: 0 });
+    ph: acc.ph + r.ph
+  }), { moisture: 0, ph: 0 });
 
   return {
     totalPlots: plots.size,
     avgMoisture: +(sum.moisture / data.length).toFixed(1),
-    avgPh: +(sum.ph / data.length).toFixed(1),
-    avgLight: Math.round(sum.light / data.length)
+    avgPh: +(sum.ph / data.length).toFixed(1)
   };
 }

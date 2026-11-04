@@ -27,7 +27,6 @@ export function renderTable(data, containerId) {
   sortColumn = 'timestamp';
   sortDirection = 'desc';
 
-  // Sort initially by timestamp descending
   sortData();
   render();
 }
@@ -51,20 +50,17 @@ function sortData() {
     let valA = a[sortColumn];
     let valB = b[sortColumn];
 
-    // Handle date comparison
     if (sortColumn === 'timestamp') {
       valA = new Date(valA).getTime();
       valB = new Date(valB).getTime();
     }
 
-    // Handle string comparison
     if (typeof valA === 'string' && typeof valB === 'string') {
       return sortDirection === 'asc'
         ? valA.localeCompare(valB)
         : valB.localeCompare(valA);
     }
 
-    // Numeric comparison
     return sortDirection === 'asc' ? valA - valB : valB - valA;
   });
 }
@@ -74,13 +70,12 @@ function sortData() {
  */
 function getColumns() {
   return [
-    { key: 'timestamp',       label: 'Waktu',            format: formatTimestamp },
-    { key: 'plot_id',         label: 'Plot',             format: v => v },
-    { key: 'lat',             label: 'Latitude',         format: v => v?.toFixed(4) },
-    { key: 'lon',             label: 'Longitude',        format: v => v?.toFixed(4) },
-    { key: 'soil_moisture',   label: 'Kel. Tanah (%)',   format: formatMoisture },
-    { key: 'ph',              label: 'pH Tanah',         format: formatPH },
-    { key: 'light_intensity', label: 'Cahaya (lux)',     format: formatLight }
+    { key: 'timestamp',     label: 'Waktu',          format: formatTimestamp },
+    { key: 'plot_id',       label: 'Plot Lahan',     format: v => v },
+    { key: 'lat',           label: 'Latitude',       format: v => v?.toFixed(4) },
+    { key: 'lon',           label: 'Longitude',      format: v => v?.toFixed(4) },
+    { key: 'soil_moisture', label: 'Kel. Tanah (%)', format: formatMoisture },
+    { key: 'ph',            label: 'pH Tanah',       format: formatPH }
   ];
 }
 
@@ -100,7 +95,7 @@ function render() {
     <div class="table-wrapper">
       <div class="table-toolbar">
         <div class="table-toolbar__info">
-          Menampilkan ${startIdx + 1}–${endIdx} dari ${currentData.length} data
+          Menampilkan ${currentData.length === 0 ? 0 : startIdx + 1}–${endIdx} dari ${currentData.length} data
         </div>
         <button class="btn btn--sm" id="btnExportCSV">
           📥 Export CSV
@@ -111,7 +106,7 @@ function render() {
         ? `<div class="empty-state">
             <div class="empty-state__icon">📋</div>
             <div class="empty-state__text">Belum ada data</div>
-            <div class="empty-state__hint">Upload file CSV untuk menampilkan data.</div>
+            <div class="empty-state__hint">Upload file CSV untuk menampilkan data atau gunakan mode demo.</div>
           </div>` 
         : `
       <div style="overflow-x: auto;">
@@ -145,20 +140,14 @@ function render() {
     </div>
   `;
 
-  // Attach event listeners
   attachTableEvents(columns, totalPages);
 }
 
-/**
- * Render pagination controls.
- */
 function renderPagination(totalPages) {
   let buttons = '';
 
-  // Previous button
   buttons += `<button ${currentPage === 1 ? 'disabled' : ''} data-page="${currentPage - 1}">‹</button>`;
 
-  // Page numbers (show max 7 pages with ellipsis)
   const pages = getPageNumbers(currentPage, totalPages);
   pages.forEach(p => {
     if (p === '...') {
@@ -168,15 +157,11 @@ function renderPagination(totalPages) {
     }
   });
 
-  // Next button
   buttons += `<button ${currentPage === totalPages ? 'disabled' : ''} data-page="${currentPage + 1}">›</button>`;
 
   return `<div class="pagination">${buttons}</div>`;
 }
 
-/**
- * Generate smart page number array with ellipsis.
- */
 function getPageNumbers(current, total) {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
 
@@ -194,11 +179,7 @@ function getPageNumbers(current, total) {
   return pages;
 }
 
-/**
- * Attach click events for sorting, pagination, and export.
- */
 function attachTableEvents(columns, totalPages) {
-  // Sort headers
   tableContainer.querySelectorAll('.data-table th').forEach(th => {
     th.addEventListener('click', () => {
       const col = th.dataset.column;
@@ -213,7 +194,6 @@ function attachTableEvents(columns, totalPages) {
     });
   });
 
-  // Pagination buttons
   tableContainer.querySelectorAll('.pagination button[data-page]').forEach(btn => {
     btn.addEventListener('click', () => {
       const page = parseInt(btn.dataset.page);
@@ -224,19 +204,14 @@ function attachTableEvents(columns, totalPages) {
     });
   });
 
-  // Export button
   const exportBtn = document.getElementById('btnExportCSV');
   if (exportBtn) {
     exportBtn.addEventListener('click', () => {
-      // Dispatch custom event — handled by main.js
       document.dispatchEvent(new CustomEvent('export-csv'));
     });
   }
 }
 
-/**
- * Determine row CSS class based on sensor values.
- */
 function getRowClass(row) {
   if (row.soil_moisture < 15) return 'row--danger';
   if (row.soil_moisture < 30) return 'row--warning';
@@ -244,7 +219,7 @@ function getRowClass(row) {
 }
 
 // ──────────────────────────────────────────────
-// FORMATTERS — add color badges for values
+// FORMATTERS
 // ──────────────────────────────────────────────
 
 function formatTimestamp(ts) {
@@ -275,13 +250,4 @@ function formatPH(val) {
   if (val > 8.0) return `<span class="cell-badge cell-badge--danger">${v} Sangat Basa</span>`;
   if (val > 7.5) return `<span class="cell-badge cell-badge--warning">${v} Basa</span>`;
   return `<span class="cell-badge cell-badge--good">${v}</span>`;
-}
-
-function formatLight(val) {
-  if (val === undefined || val === null) return '-';
-  const v = parseInt(val);
-  
-  if (v < 200) return `<span class="cell-badge cell-badge--warning">${v} Redup</span>`;
-  if (v > 1100) return `<span class="cell-badge cell-badge--warning">${v} Sangat Terang</span>`;
-  return `${v}`;
 }
