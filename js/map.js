@@ -1,243 +1,429 @@
 /**
- * map.js — Leaflet Map with Esri World Imagery + Plot Markers
+ * map.js — Leaflet Map with Esri World Imagery / CARTO Dark + Official BIG & AgriSense Plots
  * 
- * Renders an interactive satellite map centered on Desa Torongrejo, Kota Batu.
- * Markers are color-coded by soil moisture status, with popups showing latest readings.
- * Uses Turf.js for convex hull computation.
+ * Renders an interactive GIS map centered on Desa Torongrejo, Kota Batu.
+ * Supports:
+ * - Official BIG boundary (dashed green stroke, non-interactive)
+ * - 4 interactive agricultural plot polygons with selection & flyToBounds
+ * - Landmark marker for Kantor Desa Torongrejo
+ * - Dual basemap toggle (Esri Satellite & CARTO Dark)
+ * - Reset zoom to village boundary
+ * - Live mouse coordinate tracking
  */
 
-// Center of Desa Torongrejo, Kota Batu
-const DEFAULT_CENTER = [-7.872, 112.527];
-const DEFAULT_ZOOM = 15;
+// Fallback center of Desa Torongrejo, Kota Batu
+const DEFAULT_CENTER = [-7.8832, 112.5586];
+const DEFAULT_ZOOM = 14;
 
 let map = null;
-let markersLayer = null;
-let hullLayer = null;
+let currentBasemap = 'esri';
+let esriSatelliteLayer = null;
+let esriLabelsLayer = null;
+let cartoDarkLayer = null;
+
+let villageBoundaryLayer = null;
+let plotsLayerGroup = null;
+let landmarkLayerGroup = null;
+
+let villageBounds = null;
+let plotLayersMap = new Map(); // plot_id -> Leaflet polygon layer
+let plotFeaturesMap = new Map(); // plot_id -> GeoJSON feature
+let selectedPlotId = null;
+
+const plotSelectCallbacks = [];
+const mouseMoveCallbacks = [];
 
 /**
- * Initialize the Leaflet map with Esri World Imagery.
+ * Initialize the Leaflet map.
  * @param {string} containerId - DOM element ID for the map
  * @returns {L.Map}
  */
 export function initMap(containerId) {
   if (map) {
     map.remove();
+    plotLayersMap.clear();
+    plotFeaturesMap.clear();
+    plotSelectCallbacks.length = 0;
+    mouseMoveCallbacks.length = 0;
   }
 
   map = L.map(containerId, {
     center: DEFAULT_CENTER,
     zoom: DEFAULT_ZOOM,
-    zoomControl: true,
+    zoomControl: false, // positioned custom or bottomright
     attributionControl: true
   });
 
-  // Esri World Imagery — free raster tile (no API key required)
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
-    maxZoom: 19
-  }).addTo(map);
+  // Zoom control in bottom right to avoid HUD top bar
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-  // Optional: add labels layer on top of satellite
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 19,
-    opacity: 0.7
-  }).addTo(map);
+  // 1. Esri World Imagery (Satellite)
+  esriSatelliteLayer = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    {
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+      maxZoom: 19
+    }
+  );
 
-  // Layer groups
-  markersLayer = L.featureGroup().addTo(map);
-  hullLayer = L.layerGroup().addTo(map);
+  esriLabelsLayer = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+    {
+      maxZoom: 19,
+      opacity: 0.7
+    }
+  );
+
+  // 2. CARTO Dark (Peta Vektor Gelap)
+  cartoDarkLayer = L.tileLayer(
+    'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      subdomains: 'abcd',
+      maxZoom: 19
+    }
+  );
+
+  // Default basemap is Esri Satellite
+  esriSatelliteLayer.addTo(map);
+  esriLabelsLayer.addTo(map);
+
+  // Create layer groups for GIS data
+  plotsLayerGroup = L.featureGroup().addTo(map);
+  landmarkLayerGroup = L.featureGroup().addTo(map);
+
+  // Listen to mousemove for live coordinates
+  map.on('mousemove', (e) => {
+    const lat = e.latlng.lat;
+    const lng = e.latlng.lng;
+    const latStr = `${lat.toFixed(4)}° S`;
+    const lngStr = `${lng.toFixed(4)}° E`;
+    const coordString = `${latStr}, ${lngStr}`;
+    mouseMoveCallbacks.forEach(cb => cb(coordString, lat, lng));
+  });
 
   return map;
 }
 
 /**
- * Update map markers with latest sensor data per plot.
- * Color-coded by soil moisture: green (>50%), yellow (30-50%), red (<30%).
- * 
- * @param {Object[]} latestPerPlot - One row per plot with latest readings
+ * Toggle basemap between 'esri' and 'carto'.
+ * @param {'esri'|'carto'} type
  */
-export function updateMarkers(latestPerPlot) {
-  if (!map || !markersLayer) return;
+export function setBasemap(type) {
+  if (!map) return;
+  if (type === currentBasemap) return;
 
-  markersLayer.clearLayers();
-  hullLayer.clearLayers();
-
-  if (!latestPerPlot || latestPerPlot.length === 0) return;
-
-  latestPerPlot.forEach(row => {
-    const status = getStatus(row);
-    const marker = L.circleMarker([row.lat, row.lon], {
-      radius: 12,
-      fillColor: status.color,
-      color: '#fff',
-      weight: 2,
-      opacity: 0.9,
-      fillOpacity: 0.8
-    });
-
-    const popupContent = buildPopup(row, status);
-    marker.bindPopup(popupContent, {
-      maxWidth: 280,
-      className: 'custom-popup'
-    });
-
-    marker.addTo(markersLayer);
-  });
-
-  // Compute and draw convex hull if 3+ points
-  if (latestPerPlot.length >= 3) {
-    drawConvexHull(latestPerPlot);
-  }
-
-  // Fit map to markers bounds with padding
-  const bounds = markersLayer.getBounds();
-  if (bounds.isValid()) {
-    map.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
+  if (type === 'carto') {
+    if (map.hasLayer(esriSatelliteLayer)) map.removeLayer(esriSatelliteLayer);
+    if (map.hasLayer(esriLabelsLayer)) map.removeLayer(esriLabelsLayer);
+    cartoDarkLayer.addTo(map);
+    currentBasemap = 'carto';
+  } else {
+    if (map.hasLayer(cartoDarkLayer)) map.removeLayer(cartoDarkLayer);
+    esriSatelliteLayer.addTo(map);
+    esriLabelsLayer.addTo(map);
+    currentBasemap = 'esri';
   }
 }
 
 /**
- * Determine status (color, label) based on sensor readings.
+ * Register callback for live mouse coordinate updates.
+ * @param {Function} cb - (coordString, lat, lng) => void
  */
-function getStatus(row) {
-  // Soil moisture thresholds
-  if (row.soil_moisture < 15) {
-    return { color: '#e74c3c', label: 'Kritis', badgeClass: 'badge--danger' };
+export function onMouseMove(cb) {
+  if (typeof cb === 'function') {
+    mouseMoveCallbacks.push(cb);
   }
-  if (row.soil_moisture < 30) {
-    return { color: '#f39c12', label: 'Tanah Kering', badgeClass: 'badge--warning' };
-  }
-  return { color: '#2ecc71', label: 'Normal', badgeClass: 'badge--good' };
 }
 
 /**
- * Build HTML popup content for a marker.
+ * Register callback for plot selection events.
+ * @param {Function} cb - (plotId, plotFeature) => void
  */
-function buildPopup(row, status) {
-  const ts = new Date(row.timestamp);
-  const formattedDate = ts.toLocaleDateString('id-ID', {
-    day: 'numeric', month: 'short', year: 'numeric'
-  });
-  const formattedTime = ts.toLocaleTimeString('id-ID', {
-    hour: '2-digit', minute: '2-digit'
-  });
-
-  // Determine pH status
-  let phStatus = 'Normal';
-  let phBadge = 'cell-badge--good';
-  if (row.ph < 5.5 || row.ph > 7.5) {
-    phStatus = 'Kurang Ideal';
-    phBadge = 'cell-badge--warning';
+export function onPlotSelect(cb) {
+  if (typeof cb === 'function') {
+    plotSelectCallbacks.push(cb);
   }
-
-  return `
-    <div class="popup-title">📍 ${row.plot_id}</div>
-    <div class="popup-row">
-      <span class="popup-label">Waktu</span>
-      <span class="popup-value">${formattedDate} ${formattedTime}</span>
-    </div>
-    <div class="popup-row">
-      <span class="popup-label">Kelembapan Tanah</span>
-      <span class="popup-value">${row.soil_moisture.toFixed(1)}%</span>
-    </div>
-    <div class="popup-row">
-      <span class="popup-label">pH Tanah</span>
-      <span class="popup-value">${row.ph.toFixed(1)} <span class="cell-badge ${phBadge}">${phStatus}</span></span>
-    </div>
-    <div class="popup-row">
-      <span class="popup-label">Intensitas Cahaya</span>
-      <span class="popup-value">${row.light_intensity} lux</span>
-    </div>
-    <div class="popup-row">
-      <span class="popup-label">Koordinat</span>
-      <span class="popup-value">${row.lat.toFixed(4)}, ${row.lon.toFixed(4)}</span>
-    </div>
-    <div style="margin-top: 8px; text-align: center;">
-      <span class="popup-badge ${status.badgeClass}">${status.label}</span>
-    </div>
-  `;
 }
 
 /**
- * Draw a convex hull polygon around all plot points using Turf.js.
- * Adds a subtle boundary showing the monitored area.
+ * Load GIS GeoJSON files (Official BIG village boundary and 4 AgriSense plots).
+ * @param {Object} [urls]
+ * @param {string} [urls.boundaryUrl]
+ * @param {string} [urls.plotsUrl]
+ * @returns {Promise<{villageBoundary: Object, plots: Object[]}>}
  */
-function drawConvexHull(plots) {
+export async function loadGis(urls = {}) {
+  const boundaryUrl = urls.boundaryUrl || 'gis/batas_desa_torongrejo_BIG.geojson';
+  const plotsUrl = urls.plotsUrl || 'gis/lahan_agrisense_placeholder.geojson';
+
+  let boundaryData = null;
+  let plotsData = null;
+
   try {
-    // Create GeoJSON FeatureCollection of points
-    const points = turf.featureCollection(
-      plots.map(p => turf.point([p.lon, p.lat]))
-    );
-
-    const hull = turf.convex(points);
-    if (!hull) return;
-
-    // Buffer the hull slightly for visual padding (~100m)
-    const buffered = turf.buffer(hull, 0.1, { units: 'kilometers' });
-
-    L.geoJSON(buffered || hull, {
-      style: {
-        color: '#2ecc71',
-        weight: 2,
-        opacity: 0.5,
-        fillColor: '#2ecc71',
-        fillOpacity: 0.08,
-        dashArray: '6, 4'
+    // 1. Fetch boundary GeoJSON
+    try {
+      const bRes = await fetch(boundaryUrl);
+      if (bRes.ok) {
+        boundaryData = await bRes.json();
       }
-    }).addTo(hullLayer);
+    } catch (err) {
+      console.warn('Failed to load separate BIG boundary GeoJSON, will fallback to plots file:', err);
+    }
 
-    // Compute area in hectares
-    const areaM2 = turf.area(buffered || hull);
-    const areaHa = (areaM2 / 10000).toFixed(2);
+    // 2. Fetch plots GeoJSON
+    const pRes = await fetch(plotsUrl);
+    if (!pRes.ok) {
+      throw new Error(`Gagal memuat GeoJSON lahan (${pRes.status})`);
+    }
+    plotsData = await pRes.json();
 
-    // Add area label at centroid
-    const centroid = turf.centroid(hull);
-    const [cLon, cLat] = centroid.geometry.coordinates;
-    
-    L.marker([cLat, cLon], {
-      icon: L.divIcon({
-        className: 'area-label',
-        html: `<div style="
-          background: rgba(15,30,20,0.85);
-          color: #2ecc71;
-          padding: 4px 10px;
-          border-radius: 8px;
-          font-size: 12px;
-          font-weight: 600;
-          font-family: Inter, sans-serif;
-          white-space: nowrap;
-          border: 1px solid rgba(46,204,113,0.3);
-        ">📐 ~${areaHa} ha</div>`,
-        iconSize: null,
-        iconAnchor: [40, 10]
-      })
-    }).addTo(hullLayer);
+    // Clear existing layers
+    if (villageBoundaryLayer && map.hasLayer(villageBoundaryLayer)) {
+      map.removeLayer(villageBoundaryLayer);
+    }
+    plotsLayerGroup.clearLayers();
+    landmarkLayerGroup.clearLayers();
+    plotLayersMap.clear();
+    plotFeaturesMap.clear();
 
-  } catch (e) {
-    console.warn('Convex hull computation failed:', e);
+    // 3. Render village boundary (prefer boundaryData, fallback to village_boundary feature in plotsData)
+    let villageFeature = null;
+    if (boundaryData && boundaryData.features && boundaryData.features.length > 0) {
+      villageFeature = boundaryData.features[0];
+    } else if (plotsData && plotsData.features) {
+      villageFeature = plotsData.features.find(f => f.properties?.feature_type === 'village_boundary');
+    }
+
+    if (villageFeature) {
+      villageBoundaryLayer = L.geoJSON(villageFeature, {
+        interactive: false,
+        style: {
+          color: '#10B981',
+          weight: 2,
+          dashArray: '6, 6',
+          opacity: 0.9,
+          fillColor: '#10B981',
+          fillOpacity: 0.06
+        }
+      }).addTo(map);
+
+      villageBounds = villageBoundaryLayer.getBounds();
+    }
+
+    // 4. Render 4 agricultural plots and landmark
+    const plotsList = [];
+
+    if (plotsData && plotsData.features) {
+      plotsData.features.forEach(feature => {
+        const props = feature.properties || {};
+
+        if (props.feature_type === 'agricultural_plot') {
+          const plotId = props.plot_id;
+          plotFeaturesMap.set(plotId, feature);
+          plotsList.push(feature);
+
+          const layer = L.geoJSON(feature, {
+            style: getPlotStyle(false),
+            onEachFeature: (_, lyr) => {
+              lyr.on('click', () => {
+                selectPlot(plotId);
+              });
+
+              lyr.on('mouseover', () => {
+                if (selectedPlotId !== plotId) {
+                  lyr.setStyle({
+                    weight: 3,
+                    fillOpacity: 0.35
+                  });
+                }
+              });
+
+              lyr.on('mouseout', () => {
+                if (selectedPlotId !== plotId) {
+                  lyr.setStyle(getPlotStyle(false));
+                }
+              });
+
+              // Tooltip on hover
+              lyr.bindTooltip(`<strong>${props.name || plotId}</strong><br>${props.luas_ha || '--'} Ha &bull; ${props.jenis_tanah || '--'}`, {
+                className: 'plot-tooltip',
+                sticky: true
+              });
+            }
+          });
+
+          layer.addTo(plotsLayerGroup);
+          plotLayersMap.set(plotId, layer);
+        } else if (props.feature_type === 'landmark') {
+          // Landmark: Kantor Desa Torongrejo
+          const coords = feature.geometry?.coordinates;
+          if (coords && coords.length >= 2) {
+            const latLng = [coords[1], coords[0]];
+            const marker = L.circleMarker(latLng, {
+              radius: 6,
+              fillColor: '#3b82f6',
+              color: '#ffffff',
+              weight: 2,
+              opacity: 1,
+              fillOpacity: 0.9
+            });
+
+            marker.bindTooltip(`🏛️ <strong>${props.name || 'Kantor Desa'}</strong><br>${props.address || ''}`, {
+              className: 'landmark-tooltip',
+              direction: 'top'
+            });
+
+            marker.addTo(landmarkLayerGroup);
+          }
+        }
+      });
+    }
+
+    // 5. Fit bounds to village boundary
+    if (villageBounds && villageBounds.isValid()) {
+      map.fitBounds(villageBounds, {
+        padding: [30, 30],
+        maxZoom: 15
+      });
+    } else {
+      map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+    }
+
+    return {
+      villageBoundary: villageFeature,
+      plots: plotsList
+    };
+
+  } catch (error) {
+    console.error('Error in loadGis:', error);
+    map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+    throw error;
   }
 }
 
 /**
- * Highlight a specific plot marker on the map.
- * @param {string} plotId - Plot ID to highlight
+ * Normal vs selected plot style.
+ * @param {boolean} isSelected
  */
-export function highlightPlot(plotId) {
-  if (!map || !markersLayer) return;
-  // Implementation: zoom to the plot and open its popup
-  markersLayer.eachLayer(layer => {
-    if (layer.getPopup && layer.getPopup()) {
-      const content = layer.getPopup().getContent();
-      if (content && content.includes(plotId)) {
-        map.setView(layer.getLatLng(), 17, { animate: true });
-        layer.openPopup();
-      }
-    }
-  });
+function getPlotStyle(isSelected) {
+  if (isSelected) {
+    return {
+      color: '#34D399',
+      weight: 4,
+      opacity: 1.0,
+      fillColor: '#10B981',
+      fillOpacity: 0.50
+    };
+  }
+  return {
+    color: '#10B981',
+    weight: 2,
+    opacity: 0.85,
+    fillColor: '#10B981',
+    fillOpacity: 0.22
+  };
 }
 
 /**
- * Get the map instance.
+ * Select a plot by ID, mark its polygon, fly to it, and notify listeners.
+ * @param {string} plotId
+ */
+export function selectPlot(plotId) {
+  selectedPlotId = plotId;
+
+  // Update styles for all plots
+  plotLayersMap.forEach((layer, id) => {
+    layer.setStyle(getPlotStyle(id === plotId));
+  });
+
+  const selectedLayer = plotLayersMap.get(plotId);
+  const selectedFeature = plotFeaturesMap.get(plotId);
+
+  if (selectedLayer && map) {
+    const bounds = selectedLayer.getBounds();
+    if (bounds && bounds.isValid()) {
+      // Calculate responsive padding for left/right HUD panels
+      let paddingTL = [340, 80];
+      let paddingBR = [340, 60];
+
+      if (window.innerWidth < 768) {
+        paddingTL = [20, 70];
+        paddingBR = [20, 240];
+      } else if (window.innerWidth < 1024) {
+        paddingTL = [280, 80];
+        paddingBR = [280, 60];
+      }
+
+      map.flyToBounds(bounds, {
+        paddingTopLeft: paddingTL,
+        paddingBottomRight: paddingBR,
+        maxZoom: 17,
+        duration: 0.9
+      });
+    }
+  }
+
+  // Trigger registered callbacks
+  plotSelectCallbacks.forEach(cb => cb(plotId, selectedFeature));
+}
+
+/**
+ * Reset map view to the village boundary (or default center).
+ */
+export function resetView() {
+  if (!map) return;
+  if (villageBounds && villageBounds.isValid()) {
+    map.flyToBounds(villageBounds, {
+      padding: [30, 30],
+      maxZoom: 15,
+      duration: 0.8
+    });
+  } else {
+    map.flyTo(DEFAULT_CENTER, DEFAULT_ZOOM, { duration: 0.8 });
+  }
+}
+
+/**
+ * Get centroid coordinates for a specific plot ID.
+ * Returns [lat, lon] or null.
+ * @param {string} plotId
+ * @returns {[number, number]|null}
+ */
+export function getPlotCentroid(plotId) {
+  const feature = plotFeaturesMap.get(plotId);
+  if (!feature) return DEFAULT_CENTER;
+
+  try {
+    if (typeof turf !== 'undefined' && turf.centroid) {
+      const c = turf.centroid(feature);
+      const [lon, lat] = c.geometry.coordinates;
+      return [lat, lon];
+    }
+  } catch (e) {
+    console.warn('Turf centroid calculation failed for plot:', plotId, e);
+  }
+
+  // Fallback if layer is loaded
+  const layer = plotLayersMap.get(plotId);
+  if (layer) {
+    const center = layer.getBounds().getCenter();
+    return [center.lat, center.lng];
+  }
+
+  return DEFAULT_CENTER;
+}
+
+/**
+ * Retrieve all registered plot GeoJSON features.
+ * @returns {Map<string, Object>}
+ */
+export function getPlotFeatures() {
+  return plotFeaturesMap;
+}
+
+/**
+ * Get map instance.
  * @returns {L.Map|null}
  */
 export function getMap() {
