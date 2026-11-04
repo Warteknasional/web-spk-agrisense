@@ -3,20 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Smart Agricultural Monitoring — Poktan Argo Mulyo</title>
-  <meta name="description" content="Dashboard IoT pemetaan lahan pertanian sebagai pendukung keputusan pemilihan komoditas tanam — Kelompok Tani Argo Mulyo, Desa Torongrejo, Kota Batu">
+  <title>AgriSense Spatial OS — Kelompok Tani Argo Mulyo Torongrejo</title>
+  <meta name="description" content="GIS Spatial HUD & Sistem Pendukung Keputusan Fuzzy TOPSIS Pemilihan Komoditas Pertanian — Poktan Argo Mulyo, Desa Torongrejo, Kota Batu">
 
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+
+  <!-- Google Font: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   
   <!-- Custom CSS -->
   <link rel="stylesheet" href="style.css">
 
-  <!-- Favicon (leaf emoji as data URI) -->
+  <!-- Favicon -->
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌾</text></svg>">
 </head>
-<body>
+<body class="hud-body">
 
   <!-- ═══════════════════════════════════════════ -->
   <!-- TOAST NOTIFICATIONS                        -->
@@ -24,44 +29,286 @@
   <div id="toastContainer" class="toast-container"></div>
 
   <!-- ═══════════════════════════════════════════ -->
-  <!-- NAVBAR                                     -->
+  <!-- GLOBAL NAVBAR                              -->
   <!-- ═══════════════════════════════════════════ -->
   <nav class="navbar" id="navbar">
-    <div class="container">
-      <a href="#" class="navbar__brand">
-        <span class="navbar__brand-icon">🌾</span>
-        <span>AgriSense</span>
+    <div class="container navbar__container">
+      <a href="#peta" class="navbar__brand">
+        <span class="navbar__brand-badge">AS</span>
+        <span class="navbar__brand-title">AgriSense</span>
+        <span class="navbar__brand-sub">Spatial OS</span>
       </a>
 
       <button class="navbar__toggle" id="navToggle" aria-label="Toggle menu">☰</button>
 
       <ul class="navbar__links" id="navLinks">
-        <li><a href="#peta">Peta</a></li>
-        <li><a href="#kontrol">Data</a></li>
-        <li><a href="#tabel">Tabel</a></li>
-        <li><a href="#grafik">Grafik</a></li>
-        <li><a href="#rekomendasi">SPK</a></li>
+        <li><a href="#peta" class="active">Peta HUD</a></li>
+        <li><a href="#kontrol">Data CSV</a></li>
+        <li><a href="#tabel">Tabel Sensor</a></li>
+        <li><a href="#grafik">Grafik Tren</a></li>
+        <li><a href="#rekomendasi">SPK TOPSIS</a></li>
       </ul>
     </div>
   </nav>
 
   <!-- ═══════════════════════════════════════════ -->
-  <!-- HERO / SUMMARY                             -->
+  <!-- VIEWPORT 1: GIS SPATIAL HUD (100dvh)        -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section class="hud-viewport" id="peta">
+    <!-- Fullscreen Map Background -->
+    <div id="map" class="hud-map"></div>
+
+    <!-- HUD Overlay UI Container -->
+    <div class="hud-overlay">
+      
+      <!-- 1. TOP BAR MELAYANG -->
+      <header class="hud-topbar glass-panel">
+        <div class="hud-topbar__main">
+          <div class="hud-topbar__identity">
+            <span class="hud-badge-logo">AS</span>
+            <div class="hud-topbar__titles">
+              <div class="hud-title-row">
+                <h1 class="hud-title">AGRISENSE SPATIAL OS</h1>
+                <span class="hud-chip hud-chip--topic" id="hudTopicChip">lahan/argo_01/telemetry</span>
+                <span class="hud-chip hud-chip--big">BIG Kode: 35.79.03.2007</span>
+                <span class="hud-chip hud-chip--demo" id="hudDemoBadge">DEMO — data simulasi</span>
+              </div>
+              <p class="hud-subtitle">
+                Batas Resmi Desa Torongrejo (328,16 Ha) &bull; Klik petak lahan pada peta atau pilih blok dari bar kontrol
+              </p>
+            </div>
+          </div>
+
+          <!-- Controls: Basemap, Reset Zoom, Plot Chips -->
+          <div class="hud-topbar__controls">
+            <!-- Basemap Switcher -->
+            <div class="hud-btn-group" role="group" aria-label="Pilihan Peta Dasar">
+              <button class="hud-btn hud-btn--active" id="btnBasemapEsri" title="Citra Satelit Esri">Satelit</button>
+              <button class="hud-btn" id="btnBasemapCarto" title="Peta Vektor Gelap CARTO">Gelap</button>
+            </div>
+
+            <!-- Reset Zoom Button -->
+            <button class="hud-btn hud-btn--icon" id="btnResetZoom" title="Reset Zoom ke Batas Desa">
+              <span>🎯 Reset Zoom Desa</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Horizontal Plot Chips Bar (Scrollable on mobile) -->
+        <div class="hud-plots-strip" id="hudPlotsStrip">
+          <span class="hud-plots-strip__label">Blok Lahan:</span>
+          <div class="hud-plots-strip__chips" id="plotChipsContainer">
+            <!-- Injected by main.js: Argo-01 s/d Argo-04 -->
+            <button class="plot-chip active" data-plot="argo_01">Argo-01 (Klerek)</button>
+            <button class="plot-chip" data-plot="argo_02">Argo-02 (Krajan)</button>
+            <button class="plot-chip" data-plot="argo_03">Argo-03 (Lembah Brantas)</button>
+            <button class="plot-chip" data-plot="argo_04">Argo-04 (Ngujung Timur)</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- 2. MOBILE BOTTOM SHEET TAB TOGGLE (<768px) -->
+      <div class="hud-mobile-tabs" id="hudMobileTabs">
+        <button class="hud-mobile-tab active" data-tab="telemetry">📊 Telemetri Plot</button>
+        <button class="hud-mobile-tab" data-tab="spk">🏆 Rekomendasi SPK</button>
+      </div>
+
+      <!-- 3. MAIN HUD PANELS WRAPPER -->
+      <div class="hud-panels-wrapper">
+        
+        <!-- PANEL KIRI: TELEMETRI PLOT -->
+        <aside class="hud-panel hud-panel--left glass-panel" id="panelLeft">
+          <div class="hud-panel__header">
+            <div class="hud-panel__title-wrap">
+              <span class="hud-panel__icon">📡</span>
+              <h2 class="hud-panel__title">Telemetri Plot</h2>
+              <span class="hud-chip hud-chip--demo-sm" id="hudLeftDemoBadge">DEMO</span>
+            </div>
+            <button class="hud-panel__toggle" id="btnToggleLeft" title="Lipat Panel Kiri" aria-label="Lipat panel kiri">
+              <span class="toggle-icon">◀</span>
+            </button>
+          </div>
+
+          <div class="hud-panel__content" id="panelLeftContent">
+            <!-- Plot Meta Header -->
+            <div class="plot-meta-box">
+              <div class="plot-meta-box__title" id="plotMetaName">Blok Argo-01 (Dusun Klerek)</div>
+              <div class="plot-meta-box__dusun" id="plotMetaDusun">Dusun Klerek, Desa Torongrejo</div>
+              <div class="plot-meta-box__tags">
+                <span class="meta-tag" id="plotMetaLuas">📐 0.85 Ha</span>
+                <span class="meta-tag" id="plotMetaTanah">🌱 Andosol</span>
+                <span class="meta-tag meta-tag--node" id="plotMetaNode">ESP32-BATU-01</span>
+              </div>
+            </div>
+
+            <!-- 4 Telemetry Cards Grid -->
+            <div class="telemetry-grid">
+              <!-- Card 1: Soil Moisture -->
+              <div class="telemetry-card">
+                <div class="telemetry-card__top">
+                  <span class="telemetry-card__label">💧 Kelembapan Tanah</span>
+                  <span class="telemetry-card__badge" id="teleBadgeMoisture">Optimal</span>
+                </div>
+                <div class="telemetry-card__value mono" id="teleValMoisture">58.4<span class="unit">%</span></div>
+                <div class="telemetry-card__sub" id="teleSubMoisture">Rentang ideal: 45–65%</div>
+              </div>
+
+              <!-- Card 2: Soil pH -->
+              <div class="telemetry-card">
+                <div class="telemetry-card__top">
+                  <span class="telemetry-card__label">⚗️ pH Tanah</span>
+                  <span class="telemetry-card__badge" id="teleBadgePH">Netral</span>
+                </div>
+                <div class="telemetry-card__value mono" id="teleValPH">6.40<span class="unit">pH</span></div>
+                <div class="telemetry-card__sub" id="teleSubPH">Rentang ideal: 5.5–6.5</div>
+              </div>
+
+              <!-- Card 3: Air Temperature -->
+              <div class="telemetry-card">
+                <div class="telemetry-card__top">
+                  <span class="telemetry-card__label">🌡️ Suhu Udara</span>
+                  <span class="telemetry-card__badge" id="teleBadgeTemp">Sejuk</span>
+                </div>
+                <div class="telemetry-card__value mono" id="teleValTemp">21.8<span class="unit">°C</span></div>
+                <div class="telemetry-card__sub" id="teleSubTemp">Centroid blok &bull; Open-Meteo</div>
+              </div>
+
+              <!-- Card 4: Air Relative Humidity -->
+              <div class="telemetry-card">
+                <div class="telemetry-card__top">
+                  <span class="telemetry-card__label">💨 RH Udara</span>
+                  <span class="telemetry-card__badge" id="teleBadgeHumidity">Normal</span>
+                </div>
+                <div class="telemetry-card__value mono" id="teleValHumidity">78.0<span class="unit">%</span></div>
+                <div class="telemetry-card__sub" id="teleSubHumidity">Centroid blok &bull; Open-Meteo</div>
+              </div>
+            </div>
+
+            <!-- Geometry Validation Status Row -->
+            <div class="polygon-status-box">
+              <div class="polygon-status-box__label">
+                <span>⚠️ Status Poligon:</span>
+              </div>
+              <div class="polygon-status-box__text" id="plotGeometryStatus">
+                Placeholder Terkalibrasi Skala (0.85 Ha) — Menunggu Tracking GPS NEO-6M
+              </div>
+            </div>
+
+            <!-- Scroll Action Button -->
+            <a href="#kontrol" class="hud-scroll-btn" id="btnScrollDown">
+              <span>Buka Panel Grafik & Tabel</span>
+              <span class="btn-arrow">↓</span>
+            </a>
+          </div>
+        </aside>
+
+        <!-- PANEL KANAN: REKOMENDASI UTAMA FUZZY TOPSIS -->
+        <aside class="hud-panel hud-panel--right glass-panel" id="panelRight">
+          <div class="hud-panel__header">
+            <div class="hud-panel__title-wrap">
+              <span class="hud-panel__icon">🏆</span>
+              <h2 class="hud-panel__title">Rekomendasi Utama (Fuzzy TOPSIS)</h2>
+              <span class="hud-chip hud-chip--demo-sm" id="hudRightDemoBadge">DEMO</span>
+            </div>
+            <button class="hud-panel__toggle" id="btnToggleRight" title="Lipat Panel Kanan" aria-label="Lipat panel kanan">
+              <span class="toggle-icon">▶</span>
+            </button>
+          </div>
+
+          <div class="hud-panel__content" id="panelRightContent">
+            <!-- Rank 1 Showcase Box -->
+            <div class="rank-hero-box">
+              <div class="rank-hero-box__top">
+                <span class="rank-hero-box__badge">Peringkat 1</span>
+                <span class="rank-hero-box__cc-label">Closeness Coefficient (CC)</span>
+              </div>
+              <div class="rank-hero-box__main">
+                <div class="rank-hero-box__commodity">
+                  <span class="commodity-emoji" id="spkHeroEmoji">🧅</span>
+                  <span class="commodity-name" id="spkHeroName">Bawang Merah</span>
+                </div>
+                <div class="rank-hero-box__score mono" id="spkHeroScore">0.8421</div>
+              </div>
+
+              <!-- Suitability Bar -->
+              <div class="suitability-bar-wrap">
+                <div class="suitability-bar-header">
+                  <span>Indeks Kesesuaian Agroklimat</span>
+                  <span class="mono" id="spkHeroPercent">84.2%</span>
+                </div>
+                <div class="suitability-bar-track">
+                  <div class="suitability-bar-fill" id="spkHeroBar" style="width: 84.2%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4 Criteria Fit Chips -->
+            <div class="criteria-chips-section">
+              <div class="criteria-chips-title">Kesesuaian 4 Parameter Agroklimat:</div>
+              <div class="criteria-chips-grid" id="spkCriteriaChips">
+                <!-- Injected dynamically: soil_moisture, ph, air_temp, humidity -->
+              </div>
+            </div>
+
+            <!-- Ranks 2 - 5 List -->
+            <div class="runner-up-section">
+              <div class="runner-up-title">Alternatif Peringkat 2–5:</div>
+              <ul class="runner-up-list" id="spkRunnerUpList">
+                <!-- Injected dynamically -->
+              </ul>
+            </div>
+
+            <!-- Legend & Weight Info -->
+            <div class="hud-legend-bar">
+              <span>* Bobot sementara: Kel. Tanah 30%, pH 30%, Suhu 20%, RH 20% &bull; CC = Kedekatan Solusi Ideal</span>
+            </div>
+
+            <!-- Detail Link -->
+            <div class="hud-spk-detail-link">
+              <a href="#rekomendasi" class="link-detail-spk">Detail Matriks Bobot & Grafik Radar →</a>
+            </div>
+          </div>
+        </aside>
+
+      </div>
+
+      <!-- 4. BOTTOM BAR MELAYANG -->
+      <footer class="hud-bottombar glass-panel">
+        <div class="hud-bottombar__info">
+          <span>🏛️ Sumber Batas Desa: <strong>Badan Informasi Geospasial (BIG)</strong> — OBJECTID 80431</span>
+          <span class="dot-sep">&bull;</span>
+          <span>Luas Geodetik: <strong>328,16 Ha</strong></span>
+          <span class="dot-sep">&bull;</span>
+          <span>Kecamatan Junrejo, Kota Batu</span>
+        </div>
+        <div class="hud-bottombar__coords mono">
+          <span class="coords-icon">📍</span>
+          <span id="hudCoordsLive">-7.8832° S, 112.5586° E</span>
+        </div>
+      </footer>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- SECTION: SUMMARY HERO STATS                 -->
   <!-- ═══════════════════════════════════════════ -->
   <section class="hero" id="hero">
     <div class="container">
-      <h1 class="hero__title">Smart Agricultural Monitoring</h1>
-      <p class="hero__subtitle">
-        Sistem pemetaan lahan pertanian IoT sebagai pendukung keputusan pemilihan
-        komoditas tanam — Poktan Argo Mulyo, Desa Torongrejo, Kota Batu.
-      </p>
+      <div class="hero__header animate-on-scroll">
+        <h2 class="hero__title">Ringkasan Pemantauan Agroklimat</h2>
+        <p class="hero__subtitle">
+          Agregasi telemetri kondisi lahan aktif dan parameter mikroklimat Desa Torongrejo.
+        </p>
+      </div>
 
       <div class="summary-cards animate-on-scroll">
         <!-- Card: Total Plot -->
         <div class="summary-card">
           <div class="summary-card__icon">📍</div>
-          <div class="summary-card__value" id="summaryPlots">—</div>
-          <div class="summary-card__label">Total Plot</div>
+          <div class="summary-card__value" id="summaryPlots">4</div>
+          <div class="summary-card__label">Total Plot Lahan</div>
+          <span class="summary-card__badge badge--good">Argo 01–04</span>
         </div>
 
         <!-- Card: Avg Moisture -->
@@ -80,33 +327,13 @@
           <span class="summary-card__badge" id="badgePH"></span>
         </div>
 
-        <!-- Card: Avg Light -->
+        <!-- Card: Avg Weather Temperature -->
         <div class="summary-card">
-          <div class="summary-card__icon">☀️</div>
-          <div class="summary-card__value" id="summaryLight">—</div>
-          <div class="summary-card__label">Rata-rata Cahaya (lux)</div>
+          <div class="summary-card__icon">🌡️</div>
+          <div class="summary-card__value" id="summaryTemp">—</div>
+          <div class="summary-card__label">Suhu Udara Rata-rata</div>
+          <span class="summary-card__badge badge--good" id="badgeTemp">Open-Meteo</span>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══════════════════════════════════════════ -->
-  <!-- SECTION: PETA SEBARAN LAHAN               -->
-  <!-- ═══════════════════════════════════════════ -->
-  <section class="section" id="peta">
-    <div class="container">
-      <div class="section__header animate-on-scroll">
-        <h2 class="section__title">
-          <span class="section__title-icon">🗺️</span>
-          Peta Sebaran Lahan
-        </h2>
-        <p class="section__desc">
-          Citra satelit Esri World Imagery — klik marker untuk melihat nilai sensor terakhir tiap plot.
-        </p>
-      </div>
-
-      <div class="map-wrapper animate-on-scroll">
-        <div id="map"></div>
       </div>
     </div>
   </section>
@@ -119,18 +346,18 @@
       <div class="section__header animate-on-scroll">
         <h2 class="section__title">
           <span class="section__title-icon">📂</span>
-          Kontrol Data
+          Kontrol Data & Unggah Log ESP32
         </h2>
         <p class="section__desc">
-          Upload file CSV dari ESP32 MicroSD card. Format: timestamp, lat, lon, soil_moisture, ph, light_intensity
+          Unggah berkas log CSV dari modul MicroSD ESP32. Kolom telemetri resmi: <code class="inline-code">timestamp, plot_id, lat, lon, soil_moisture, ph</code>.
         </p>
       </div>
 
       <!-- Upload Zone -->
       <div class="upload-zone animate-on-scroll" id="uploadZone">
         <div class="upload-zone__icon">📁</div>
-        <div class="upload-zone__text">Klik atau seret file CSV ke sini</div>
-        <div class="upload-zone__hint">Format: .csv — Maks 50MB — Kolom wajib: timestamp, lat, lon, soil_moisture, ph, light_intensity</div>
+        <div class="upload-zone__text">Klik atau seret berkas CSV log sensor ke sini</div>
+        <div class="upload-zone__hint">Format: .csv &bull; Maks 50MB &bull; Kolom wajib: timestamp, plot_id, lat, lon, soil_moisture, ph</div>
         <input type="file" id="csvFileInput" accept=".csv,.txt">
       </div>
 
@@ -140,7 +367,7 @@
       <!-- Filter Controls -->
       <div class="controls-bar animate-on-scroll">
         <div class="control-group">
-          <label for="filterPlot">Plot</label>
+          <label for="filterPlot">Pilih Plot Lahan</label>
           <select id="filterPlot">
             <option value="">Semua Plot</option>
           </select>
@@ -171,10 +398,10 @@
       <div class="section__header animate-on-scroll">
         <h2 class="section__title">
           <span class="section__title-icon">📋</span>
-          Data Historis
+          Tabel Data Historis Sensor
         </h2>
         <p class="section__desc">
-          Tabel sensor sortable per kolom — klik header kolom untuk mengurutkan. Klik tombol Export untuk mengunduh data.
+          Data historis sensor dengan paginasi dan pengurutan interaktif per kolom. Klik tombol Export untuk mengunduh berkas CSV.
         </p>
       </div>
 
@@ -192,10 +419,10 @@
       <div class="section__header animate-on-scroll">
         <h2 class="section__title">
           <span class="section__title-icon">📈</span>
-          Grafik Tren Parameter
+          Grafik Tren Parameter Agroklimat
         </h2>
         <p class="section__desc">
-          Visualisasi tren kelembapan tanah, pH, intensitas cahaya, dan data cuaca terhadap waktu.
+          Visualisasi tren kelembapan tanah, pH tanah, suhu udara, dan kelembapan relatif udara terhadap deret waktu.
         </p>
       </div>
 
@@ -221,9 +448,8 @@
           <span class="section__title-icon">🧮</span>
           Rekomendasi Komoditas — SPK Fuzzy TOPSIS
         </h2>
-        <p class="section__desc">
-          Ranking komoditas tanam berdasarkan analisis Fuzzy TOPSIS terhadap data sensor dan kondisi cuaca.
-          Bobot kriteria: Kelembapan Tanah (30%), pH (30%), Cahaya (20%), Kelembapan Udara (20%).
+        <p class="section__desc" id="spkSectionDesc">
+          Perankingan 14 komoditas hortikultura Kota Batu berdasarkan kedekatan terhadap rentang ideal 4 kriteria agroklimat: Kelembapan Tanah (30%), pH Tanah (30%), Suhu Udara (20%), Kelembapan Udara (20%) — <span class="badge-provisional">bobot sementara</span>.
         </p>
       </div>
 
@@ -236,11 +462,11 @@
         <!-- Detail / Radar Chart -->
         <div id="spkDetail">
           <div class="spk-detail">
-            <div class="spk-detail__title">📊 Perbandingan Kriteria (Top 5)</div>
+            <div class="spk-detail__title">📊 Perbandingan Kriteria Agroklimat (Top 5)</div>
             <div class="empty-state" style="padding: 2rem;">
               <div class="empty-state__icon">📊</div>
-              <div class="empty-state__text">Menunggu analisis</div>
-              <div class="empty-state__hint">Grafik radar akan muncul setelah data di-upload.</div>
+              <div class="empty-state__text">Menunggu analisis SPK</div>
+              <div class="empty-state__hint">Grafik radar akan muncul secara otomatis.</div>
             </div>
           </div>
         </div>
@@ -255,23 +481,24 @@
     <div class="container">
       <div class="footer__inner">
         <div class="footer__text">
-          🌾 <strong>AgriSense</strong> — Smart Agricultural Sensing & Monitoring Device
+          🌾 <strong>AgriSense Spatial OS</strong> — Smart Agricultural Sensing & GIS Decision Support System
         </div>
         <div class="footer__attribution">
           Tugas Akhir D3 — Pengembangan Alat IoT untuk Pemetaan Lahan Pertanian
           sebagai Pendukung Keputusan Pemilihan Komoditas Tanam
           di Kelompok Tani Argo Mulyo, Desa Torongrejo, Kota Batu
           <br>
+          Batas Wilayah: <a href="https://tanahair.indonesia.go.id" target="_blank">Badan Informasi Geospasial (BIG)</a> |
           Data cuaca: <a href="https://open-meteo.com" target="_blank">Open-Meteo</a> |
-          Peta: <a href="https://www.esri.com" target="_blank">Esri World Imagery</a> |
-          SPK: Fuzzy TOPSIS
+          Peta: <a href="https://www.esri.com" target="_blank">Esri World Imagery</a> &bull; <a href="https://carto.com" target="_blank">CARTO Dark</a> |
+          SPK: Fuzzy TOPSIS 4 Kriteria Fit-to-Range
         </div>
       </div>
     </div>
   </footer>
 
   <!-- ═══════════════════════════════════════════ -->
-  <!-- CDN LIBRARIES (loaded before modules)      -->
+  <!-- CDN LIBRARIES                              -->
   <!-- ═══════════════════════════════════════════ -->
   
   <!-- Leaflet JS -->
