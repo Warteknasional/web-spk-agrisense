@@ -369,7 +369,7 @@ function updateTelemetryCards(telemetry, topCommodity) {
 
   if (opt.soil_moisture) {
     const [minM, maxM] = opt.soil_moisture;
-    if (elSubM) elSubM.textContent = `Rentang ideal: ${minM}–${maxM}% (${topCommodity.name})`;
+    if (elSubM) elSubM.textContent = `Ideal: ${minM}–${maxM}%`;
     if (elBadgeM) {
       if (telemetry.soil_moisture >= minM && telemetry.soil_moisture <= maxM) {
         elBadgeM.textContent = 'Optimal';
@@ -392,7 +392,7 @@ function updateTelemetryCards(telemetry, topCommodity) {
 
   if (opt.ph) {
     const [minP, maxP] = opt.ph;
-    if (elSubP) elSubP.textContent = `Rentang ideal: ${minP}–${maxP} (${topCommodity.name})`;
+    if (elSubP) elSubP.textContent = `Ideal: ${minP}–${maxP}`;
     if (elBadgeP) {
       if (telemetry.ph >= minP && telemetry.ph <= maxP) {
         elBadgeP.textContent = 'Optimal';
@@ -416,7 +416,7 @@ function updateTelemetryCards(telemetry, topCommodity) {
 
   if (opt.air_temp) {
     const [minT, maxT] = opt.air_temp;
-    if (elSubT) elSubT.textContent = `Ideal: ${minT}–${maxT}°C &bull; Open-Meteo`;
+    if (elSubT) elSubT.textContent = `Ideal: ${minT}–${maxT}°C`;
     if (elBadgeT) {
       if (tempVal >= minT && tempVal <= maxT) {
         elBadgeT.textContent = 'Optimal';
@@ -437,7 +437,7 @@ function updateTelemetryCards(telemetry, topCommodity) {
 
   if (opt.humidity) {
     const [minH, maxH] = opt.humidity;
-    if (elSubH) elSubH.textContent = `Ideal: ${minH}–${maxH}% &bull; Open-Meteo`;
+    if (elSubH) elSubH.textContent = `Ideal: ${minH}–${maxH}%`;
     if (elBadgeH) {
       if (humVal >= minH && humVal <= maxH) {
         elBadgeH.textContent = 'Optimal';
