@@ -11,7 +11,7 @@ Dashboard Web Spatial Decision Support System (SPK) berbasis IoT untuk pemetaan 
    - Suhu Udara (*air temperature*, Open-Meteo API centroid blok) — bobot 0.20
    - Kelembapan Relatif Udara (*relative humidity*, Open-Meteo API centroid blok) — bobot 0.20
 4. **14 Komoditas Pertanian Kota Batu**: Bawang Merah, Bawang Prei, Kubis, Kembang Kol, Brokoli, Sawi Hijau, Sawi Putih, Pakcoy, Cabai Rawit, Cabai Merah Besar, Tomat Sayur, Selada, Bayam, Kangkung Darat.
-5. **Mode DEMO & Unggah Data CSV**: Simulasi deterministik per plot saat belum ada data, serta parser data log CSV ESP32 MicroSD.
+5. **Telemetri Real-Time Google Cloud Firestore**: Sinkronisasi telemetri sensor ESP32 langsung dari Cloud Firestore (`lahan/{plot_id}/telemetry`) serta filter data historis untuk grafik dan tabel.
 
 ## Cara Menjalankan Secara Lokal
 
@@ -37,7 +37,8 @@ Buka peramban (browser) di alamat:
 │   ├── commodities.js                       # Database 14 komoditas & rentang agroklimat
 │   ├── spk.js                               # Algoritma Fuzzy TOPSIS 4 kriteria fit-to-range
 │   ├── map.js                               # Modul peta Leaflet, basemap, layer GIS & interaksi
-│   ├── parser.js                            # Parser CSV data logger ESP32 & validasi
+│   ├── firestore.js                         # Layanan integrasi Cloud Firestore & telemetri real-time
+│   ├── parser.js                            # Utilitas pemrosesan, agregasi, & export telemetri
 │   ├── weather.js                           # Integrasi Open-Meteo API berbasis koordinat centroid
 │   ├── charts.js                            # Visualisasi grafik tren (Chart.js)
 │   ├── table.js                             # Tabel data historis terpaginasi & terurut

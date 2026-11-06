@@ -116,7 +116,7 @@ export function renderCharts(data, containerId, weatherData = null) {
       <div class="empty-state">
         <div class="empty-state__icon">📈</div>
         <div class="empty-state__text">Belum ada data untuk grafik</div>
-        <div class="empty-state__hint">Upload file CSV terlebih dahulu atau aktifkan mode demo.</div>
+        <div class="empty-state__hint">Menunggu telemetri Firestore atau pilih blok lahan.</div>
       </div>
     `;
     return;

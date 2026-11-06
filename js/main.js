@@ -3,12 +3,13 @@
  * 
  * Central module managing:
  * 1. GIS Spatial HUD (Leaflet, BIG boundary, 4 plots, landmark, basemap toggle)
- * 2. Real-time / Demo Telemetry & SPK Fuzzy TOPSIS integration
+ * 2. Google Cloud Firestore Real-time Telemetry & SPK Fuzzy TOPSIS integration
  * 3. Synchronization between Map Polygons and Plot Chips
- * 4. ESP32 CSV Data Parsing & Analytics (Charts & Table)
+ * 4. Telemetry Analytics & Historical Visualization (Charts & Table)
  */
 
-import { parseCSVFile, exportToCSV, getPlotIds, filterData, getLatestPerPlot, computeSummary } from './parser.js';
+import { exportToCSV, getPlotIds, filterData, getLatestPerPlot, computeSummary } from './parser.js';
+import { initFirestoreService, subscribeToPlot, generateInitialTelemetryHistory, getFirestorePath, getSensorNode } from './firestore.js';
 import { initMap, loadGis, selectPlot, onPlotSelect, resetView, setBasemap, onMouseMove, getPlotCentroid, getPlotFeatures } from './map.js';
 import { fetchWeather, renderWeatherCard } from './weather.js';
 import { calculateFuzzyTopsis, renderSPKResults, SPK_CONFIG } from './spk.js';
@@ -20,7 +21,7 @@ import { renderCharts } from './charts.js';
 // ──────────────────────────────────────────────
 
 const state = {
-  isDemo: true,            // Starts in DEMO mode until CSV is uploaded
+  isDemo: false,           // Connected to Cloud Firestore stream
   selectedPlotId: 'argo_01', // Active plot ID
   plotsMetadata: new Map(),// Metadata from GeoJSON
   demoTelemetry: {
@@ -77,8 +78,8 @@ const state = {
       humidity: 71.0
     }
   },
-  rawData: [],            // Parsed CSV data
-  filteredData: [],       // Filtered CSV data
+  rawData: generateInitialTelemetryHistory(), // Telemetry history from Firestore
+  filteredData: [],
   weatherDataPerPlot: new Map(), // Cached weather per plot
   activeWeatherData: null,
   plotIds: ['argo_01', 'argo_02', 'argo_03', 'argo_04'],
@@ -101,23 +102,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupNavigation();
   setupScrollAnimations();
 
-  // 4. Setup Upload & Filters for lower sections
-  setupUploadZone();
+  // 4. Setup Filters for lower sections
   setupFilters();
+  populateFilters();
 
-  // Listen for CSV export event
+  // Listen for data export event
   document.addEventListener('export-csv', handleExportCSV);
 
   // 5. Load GIS Data (BIG Boundary & Plots)
   await initializeGisData();
 
-  // 6. Initialize HUD Display in DEMO Mode
-  updateHudForPlot(state.selectedPlotId);
+  // 6. Initialize Cloud Firestore Service
+  initFirestoreService(handleFirestoreUpdate);
 
-  // 7. Update bottom sections initial view
+  // 7. Initialize HUD Display for default plot
+  await updateHudForPlot(state.selectedPlotId);
+
+  // 8. Render historical charts & tables
   renderInitialStates();
+  await updateDashboardViews();
 
-  console.log('🌾 AgriSense Spatial OS initialized in DEMO mode');
+  console.log('🔥 AgriSense Spatial OS initialized with Cloud Firestore telemetry');
 });
 
 // ──────────────────────────────────────────────
@@ -284,13 +289,26 @@ async function updateHudForPlot(plotId) {
     topicChip.textContent = `lahan/${plotId}/telemetry`;
   }
 
+  // Subscribe active plot to Firestore stream
+  subscribeToPlot(plotId);
+
+  // Update Firestore connection card info
+  const elPath = document.getElementById('firestorePathDisplay');
+  const elFsNode = document.getElementById('firestoreNodeDisplay');
+  const elActivePath = document.getElementById('firestoreActivePath');
+  const currentPath = getFirestorePath(plotId);
+  const currentNode = getSensorNode(plotId);
+  if (elPath) elPath.textContent = currentPath;
+  if (elFsNode) elFsNode.textContent = currentNode;
+  if (elActivePath) elActivePath.textContent = currentPath;
+
   // Resolve plot metadata
   const meta = state.plotsMetadata.get(plotId) || state.demoTelemetry[plotId] || {};
   const metaName = meta.name || `Blok ${plotId.toUpperCase()}`;
   const metaDusun = meta.dusun ? `${meta.dusun}, Desa Torongrejo` : 'Desa Torongrejo, Kota Batu';
   const metaLuas = meta.luas_ha ? `${meta.luas_ha} Ha` : '0.85 Ha';
   const metaTanah = meta.jenis_tanah || 'Andosol';
-  const metaNode = meta.sensor_node || 'ESP32-BATU-01';
+  const metaNode = meta.sensor_node || currentNode;
   const metaGeom = meta.status_validasi_geometri || 'Placeholder Terkalibrasi Skala - Menunggu Tracking GPS NEO-6M';
 
   // Update Left Panel: Metadata
@@ -308,22 +326,16 @@ async function updateHudForPlot(plotId) {
   if (elNode) elNode.textContent = metaNode;
   if (elGeom) elGeom.textContent = metaGeom;
 
-  // Resolve telemetry readings (DEMO vs REAL)
+  // Resolve telemetry readings from Firestore stream / rawData
   let telemetry = {};
-  if (state.isDemo) {
-    telemetry = { ...(state.demoTelemetry[plotId] || state.demoTelemetry.argo_01) };
+  const plotRows = state.rawData.filter(r => r.plot_id === plotId);
+  if (plotRows.length > 0) {
+    const latest = plotRows[plotRows.length - 1];
+    telemetry.soil_moisture = Number(latest.soil_moisture);
+    telemetry.ph = Number(latest.ph);
   } else {
-    // Look up latest reading from uploaded CSV for this plot
-    const plotRows = state.rawData.filter(r => r.plot_id === plotId);
-    if (plotRows.length > 0) {
-      const latest = plotRows[plotRows.length - 1];
-      telemetry.soil_moisture = latest.soil_moisture;
-      telemetry.ph = latest.ph;
-    } else {
-      // Fallback to average or demo
-      telemetry.soil_moisture = state.demoTelemetry[plotId]?.soil_moisture || 55;
-      telemetry.ph = state.demoTelemetry[plotId]?.ph || 6.5;
-    }
+    telemetry.soil_moisture = state.demoTelemetry[plotId]?.soil_moisture || 58.4;
+    telemetry.ph = state.demoTelemetry[plotId]?.ph || 6.4;
   }
 
   // Fetch weather for this plot's centroid
@@ -577,100 +589,48 @@ function updateSummaryHero(telemetry) {
 }
 
 // ──────────────────────────────────────────────
-// CSV UPLOAD & PARSER INTEGRATION
+// CLOUD FIRESTORE TELEMETRY HANDLER
 // ──────────────────────────────────────────────
 
-function setupUploadZone() {
-  const dropzone = document.getElementById('uploadZone');
-  const fileInput = document.getElementById('csvFileInput');
+function handleFirestoreUpdate(reading) {
+  if (!reading) return;
 
-  if (!dropzone || !fileInput) return;
+  // Append new reading to rawData
+  const newEntry = {
+    timestamp: reading.timestamp || new Date().toISOString(),
+    plot_id: reading.plot_id,
+    sensor_node: reading.sensor_node || getSensorNode(reading.plot_id),
+    lat: reading.lat || -7.8832,
+    lon: reading.lon || 112.5586,
+    soil_moisture: Number(reading.soil_moisture),
+    ph: Number(reading.ph),
+    _date: new Date(reading.timestamp || Date.now()),
+    _source: 'firestore'
+  };
 
-  dropzone.addEventListener('click', () => fileInput.click());
+  state.rawData.push(newEntry);
 
-  fileInput.addEventListener('change', (e) => {
-    if (e.target.files.length > 0) {
-      handleFileUpload(e.target.files[0]);
-    }
-  });
-
-  dropzone.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    dropzone.classList.add('dragover');
-  });
-
-  dropzone.addEventListener('dragleave', () => {
-    dropzone.classList.remove('dragover');
-  });
-
-  dropzone.addEventListener('drop', (e) => {
-    e.preventDefault();
-    dropzone.classList.remove('dragover');
-    const file = e.dataTransfer.files[0];
-    if (file) handleFileUpload(file);
-  });
-}
-
-async function handleFileUpload(file) {
-  const statusEl = document.getElementById('fileStatus');
-
-  try {
-    showToast('info', `Memproses berkas CSV: ${file.name}...`);
-
-    const result = await parseCSVFile(file);
-
-    result.warnings.forEach(w => showToast('warning', w));
-
-    // Update state to LIVE mode
-    state.isDemo = false;
-    state.rawData = result.data;
-    state.filteredData = [...result.data];
-    state.plotIds = getPlotIds(result.data);
-
-    // Update badges
-    const demoBadge = document.getElementById('hudDemoBadge');
-    if (demoBadge) {
-      demoBadge.textContent = 'LIVE — Log ESP32';
-      demoBadge.style.background = 'rgba(16, 185, 129, 0.2)';
-      demoBadge.style.color = '#34d399';
-      demoBadge.style.borderColor = 'rgba(16, 185, 129, 0.5)';
-      demoBadge.style.animation = 'none';
-    }
-    const leftDemoBadge = document.getElementById('hudLeftDemoBadge');
-    if (leftDemoBadge) leftDemoBadge.style.display = 'none';
-    const rightDemoBadge = document.getElementById('hudRightDemoBadge');
-    if (rightDemoBadge) rightDemoBadge.style.display = 'none';
-
-    // File status display
-    if (statusEl) {
-      statusEl.innerHTML = `
-        <div class="file-status">
-          <span class="file-status__dot"></span>
-          <span>${file.name} — ${result.data.length} data sensor, ${state.plotIds.length} plot terdaftar</span>
-        </div>
-      `;
-    }
-
-    // Populate dropdowns & update views
-    populateFilters();
-    await updateDashboardViews();
-
-    // Refresh HUD
-    await updateHudForPlot(state.selectedPlotId);
-
-    showToast('success', `Berhasil memuat ${result.data.length} data telemetri.`);
-
-  } catch (error) {
-    showToast('error', error.message);
-    console.error('CSV upload error:', error);
-    if (statusEl) {
-      statusEl.innerHTML = `
-        <div class="file-status" style="background: rgba(239,68,68,0.1); color: #f87171; border-color: rgba(239,68,68,0.3);">
-          <span>❌ Gagal: ${error.message}</span>
-        </div>
-      `;
-    }
+  // Keep last 300 readings for analytics
+  if (state.rawData.length > 300) {
+    state.rawData = state.rawData.slice(-300);
   }
+
+  // Update last sync UI timestamp
+  const elSync = document.getElementById('firestoreLastSyncDisplay');
+  if (elSync) {
+    elSync.textContent = new Date().toLocaleTimeString('id-ID');
+  }
+
+  // If this update is for the currently selected plot, update HUD
+  if (reading.plot_id === state.selectedPlotId) {
+    const elValM = document.getElementById('teleValMoisture');
+    const elValP = document.getElementById('teleValPH');
+    if (elValM) elValM.innerHTML = `${Number(reading.soil_moisture).toFixed(1)}<span class="unit">%</span>`;
+    if (elValP) elValP.innerHTML = `${Number(reading.ph).toFixed(2)}<span class="unit">pH</span>`;
+  }
+
+  // Update table & charts views
+  updateDashboardViews();
 }
 
 // ──────────────────────────────────────────────
@@ -764,8 +724,8 @@ async function updateDashboardViews() {
 }
 
 function renderInitialStates() {
-  renderTable([], 'tableContainer');
-  renderCharts([], 'chartsContainer', null);
+  renderTable(state.rawData, 'tableContainer');
+  renderCharts(state.rawData, 'chartsContainer', state.activeWeatherData);
 }
 
 // ──────────────────────────────────────────────

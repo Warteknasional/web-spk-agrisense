@@ -106,7 +106,7 @@ function render() {
         ? `<div class="empty-state">
             <div class="empty-state__icon">📋</div>
             <div class="empty-state__text">Belum ada data</div>
-            <div class="empty-state__hint">Upload file CSV untuk menampilkan data atau gunakan mode demo.</div>
+            <div class="empty-state__hint">Menunggu telemetri Firestore atau pilih blok lahan.</div>
           </div>` 
         : `
       <div style="overflow-x: auto;">

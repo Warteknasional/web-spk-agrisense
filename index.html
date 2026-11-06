@@ -61,7 +61,7 @@
           <!-- Section Navigation Links -->
           <nav class="hud-nav" id="hudNav">
             <a href="#peta" class="hud-nav__link active">Peta HUD</a>
-            <a href="#kontrol" class="hud-nav__link">Data CSV</a>
+            <a href="#kontrol" class="hud-nav__link">Telemetri Firestore</a>
             <a href="#tabel" class="hud-nav__link">Tabel Sensor</a>
             <a href="#grafik" class="hud-nav__link">Grafik Tren</a>
             <a href="#rekomendasi" class="hud-nav__link">SPK TOPSIS</a>
@@ -340,24 +340,52 @@
     <div class="container">
       <div class="section__header animate-on-scroll">
         <h2 class="section__title">
-          <span class="section__title-icon">📂</span>
-          Kontrol Data & Unggah Log ESP32
+          <span class="section__title-icon">🔥</span>
+          Koneksi Cloud Firestore & Kontrol Telemetri
         </h2>
         <p class="section__desc">
-          Unggah berkas log CSV dari modul MicroSD ESP32. Kolom telemetri resmi: <code class="inline-code">timestamp, plot_id, lat, lon, soil_moisture, ph</code>.
+          Sinkronisasi telemetri mikrokontroler ESP32 secara real-time via Google Cloud Firestore. Channel aktif: <code class="inline-code" id="firestoreActivePath">lahan/argo_01/telemetry</code>.
         </p>
       </div>
 
-      <!-- Upload Zone -->
-      <div class="upload-zone animate-on-scroll" id="uploadZone">
-        <div class="upload-zone__icon">📁</div>
-        <div class="upload-zone__text">Klik atau seret berkas CSV log sensor ke sini</div>
-        <div class="upload-zone__hint">Format: .csv &bull; Maks 50MB &bull; Kolom wajib: timestamp, plot_id, lat, lon, soil_moisture, ph</div>
-        <input type="file" id="csvFileInput" accept=".csv,.txt">
-      </div>
+      <!-- Firestore Connection Card -->
+      <div class="firestore-card animate-on-scroll">
+        <div class="firestore-card__header">
+          <div class="firestore-card__brand">
+            <span class="firestore-card__icon">🔥</span>
+            <div>
+              <div class="firestore-card__title">Google Cloud Firestore Telemetry Stream</div>
+              <div class="firestore-card__subtitle">ESP32 Smart Agricultural Nodes &bull; Desa Torongrejo</div>
+            </div>
+          </div>
+          <div class="firestore-card__status" id="firestoreStatusBadge">
+            <span class="firestore-pulse"></span>
+            <span id="firestoreStatusText">LIVE STREAM AKTIF</span>
+          </div>
+        </div>
 
-      <!-- File Status -->
-      <div id="fileStatus"></div>
+        <div class="firestore-info-grid">
+          <div class="firestore-info-item">
+            <span class="firestore-info-item__label">Dokumen Firestore Aktif</span>
+            <span class="firestore-info-item__value mono" id="firestorePathDisplay">lahan/argo_01/telemetry</span>
+          </div>
+
+          <div class="firestore-info-item">
+            <span class="firestore-info-item__label">Node Sensor Terpasang</span>
+            <span class="firestore-info-item__value mono" id="firestoreNodeDisplay">ESP32-BATU-01</span>
+          </div>
+
+          <div class="firestore-info-item">
+            <span class="firestore-info-item__label">Protokol Komunikasi</span>
+            <span class="firestore-info-item__value">Wi-Fi &bull; REST / Firestore SDK</span>
+          </div>
+
+          <div class="firestore-info-item">
+            <span class="firestore-info-item__label">Sinkronisasi Terakhir</span>
+            <span class="firestore-info-item__value mono" id="firestoreLastSyncDisplay">Real-time (Otomatis)</span>
+          </div>
+        </div>
+      </div>
 
       <!-- Filter Controls -->
       <div class="controls-bar animate-on-scroll">
@@ -502,9 +530,6 @@
 
   <!-- Turf.js — geospatial computation -->
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js"></script>
-
-  <!-- PapaParse — CSV parser -->
-  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
 
   <!-- Chart.js 4 + date-fns adapter for time axis -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
