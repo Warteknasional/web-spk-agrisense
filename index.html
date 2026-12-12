@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AgriSense Spatial OS — Kelompok Tani Argo Mulyo Torongrejo</title>
-  <meta name="description" content="GIS Spatial HUD & Sistem Pendukung Keputusan Fuzzy TOPSIS Pemilihan Komoditas Pertanian — Poktan Argo Mulyo, Desa Torongrejo, Kota Batu">
+  <title>AgriSense — Kelompok Tani Argo Mulyo Torongrejo</title>
+  <meta name="description" content="GIS Spatial HUD & Sistem Pendukung Keputusan Fuzzy SAW Pemilihan Komoditas Pertanian — Poktan Argo Mulyo, Desa Torongrejo, Kota Batu">
 
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -16,10 +16,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=riwayat">
 
   <!-- Favicon -->
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌾</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>A</text></svg>">
 </head>
 <body class="hud-body">
 
@@ -31,98 +31,66 @@
   <!-- ═══════════════════════════════════════════ -->
   <!-- VIEWPORT 1: GIS SPATIAL HUD (100dvh)        -->
   <!-- ═══════════════════════════════════════════ -->
-  <section class="hud-viewport" id="peta">
-    <!-- Fullscreen Map Background -->
-    <div id="map" class="hud-map"></div>
-
-    <!-- HUD Overlay UI Container -->
-    <div class="hud-overlay">
-      
-      <!-- UNIFIED SPATIAL OS TOPBAR -->
-      <header class="hud-header glass-panel" id="hudHeader">
-        <div class="hud-header__main">
-          <!-- Identity -->
-          <div class="hud-header__identity">
-            <a href="#peta" class="hud-brand">
-              <span class="hud-brand__badge">AS</span>
-              <div class="hud-brand__text">
-                <span class="hud-brand__title">AGRISENSE</span>
-                <span class="hud-brand__sub">SPATIAL OS</span>
-              </div>
-            </a>
-
-            <div class="hud-header__chips">
-              <span class="hud-chip hud-chip--topic" id="hudTopicChip">lahan/argo_01/telemetry</span>
-              <span class="hud-chip hud-chip--big">BIG: 35.79.03.2007</span>
-              <span class="hud-chip hud-chip--demo" id="hudDemoBadge">DEMO — data simulasi</span>
-            </div>
-          </div>
-
-          <!-- Section Navigation Links -->
-          <nav class="hud-nav" id="hudNav">
-            <a href="#peta" class="hud-nav__link active">Peta HUD</a>
-            <a href="#kontrol" class="hud-nav__link">Telemetri Firestore</a>
-            <a href="#tabel" class="hud-nav__link">Tabel Sensor</a>
-            <a href="#grafik" class="hud-nav__link">Grafik Tren</a>
-            <a href="#rekomendasi" class="hud-nav__link">SPK TOPSIS</a>
-          </nav>
-
-          <!-- Controls: Basemap, Reset Zoom, Mobile Toggle -->
-          <div class="hud-header__controls">
-            <div class="hud-btn-group" role="group" aria-label="Pilihan Peta Dasar">
-              <button class="hud-btn hud-btn--active" id="btnBasemapEsri" title="Citra Satelit Esri">Satelit</button>
-              <button class="hud-btn" id="btnBasemapCarto" title="Peta Vektor Gelap CARTO">Gelap</button>
-            </div>
-
-            <button class="hud-btn hud-btn--action" id="btnResetZoom" title="Reset Zoom ke Batas Desa">
-              <span>🎯 Reset Zoom</span>
-            </button>
-
-            <button class="hud-menu-toggle" id="navToggle" aria-label="Toggle menu">☰</button>
+  <header class="atlas-nav">
+    <div class="atlas-nav-inner">
+      <a class="atlas-brand" href="#peta">AgriSense</a>
+      <nav aria-label="Navigasi utama">
+        <a href="#peta">Peta</a><a href="#tabel">Riwayat</a><a href="#grafik">Grafik</a><a href="#rekomendasi">Rekomendasi</a>
+      </nav>
+    </div>
+  </header>
+  <section id="peta" class="atlas-section">
+    <div class="atlas-heading">
+      <div><p class="atlas-location">Junrejo · Kota Batu</p><h1>Lahan Torongrejo</h1></div>
+      <span class="atlas-demo" id="hudDemoBadge">Data simulasi</span>
+    </div>
+    <div class="atlas-grid">
+      <div class="atlas-map-card">
+        <div class="atlas-toolbar">
+          <h2>Peta lahan</h2>
+          <div class="atlas-switch" role="group" aria-label="Peta dasar">
+            <button class="hud-btn hud-btn--active" id="btnBasemapEsri">Satelit</button>
+            <button class="hud-btn" id="btnBasemapDark">Gelap</button>
           </div>
         </div>
-
-        <!-- Horizontal Plots Strip -->
-        <div class="hud-header__strip">
-          <div class="hud-strip__left">
-            <span class="hud-strip__label">Blok Lahan:</span>
-            <div class="hud-strip__chips" id="plotChipsContainer">
-              <button class="plot-chip active" data-plot="argo_01">Argo-01 (Klerek)</button>
-              <button class="plot-chip" data-plot="argo_02">Argo-02 (Krajan)</button>
-              <button class="plot-chip" data-plot="argo_03">Argo-03 (Lembah Brantas)</button>
-              <button class="plot-chip" data-plot="argo_04">Argo-04 (Ngujung Timur)</button>
-            </div>
-          </div>
-          <div class="hud-strip__hint">
-            <span>Batas Resmi BIG Desa Torongrejo (328,16 Ha) &bull; Klik petak lahan atau pilih blok</span>
+        <div class="atlas-map-frame">
+          <div id="map" aria-label="Peta petak pertanian Desa Torongrejo"></div>
+          <div class="atlas-map-actions">
+            <button id="btnResetZoom">Lihat desa</button>
+            <button id="btnZoomOut" aria-label="Perkecil peta">−</button>
+            <button id="btnZoomIn" aria-label="Perbesar peta">+</button>
           </div>
         </div>
-      </header>
-
-      <!-- MAIN HUD PANELS WRAPPER -->
-      <div class="hud-panels-wrapper">
-        
-        <!-- PANEL KIRI: TELEMETRI PLOT -->
-        <aside class="hud-panel hud-panel--left glass-panel" id="panelLeft">
+        <div class="atlas-legend"><span><i></i>Batas desa</span><span><i></i>Petak contoh</span><small>Batas wilayah · BIG</small></div>
+        <div class="atlas-picker"><h2>Pilih petak</h2><div id="plotChipsContainer">
+          <button class="plot-chip active" data-plot="argo_01"><strong>Argo-01</strong><span>Klerek</span></button>
+          <button class="plot-chip" data-plot="argo_02"><strong>Argo-02</strong><span>Krajan</span></button>
+          <button class="plot-chip" data-plot="argo_03"><strong>Argo-03</strong><span>Lembah Brantas</span></button>
+          <button class="plot-chip" data-plot="argo_04"><strong>Argo-04</strong><span>Ngujung Timur</span></button>
+        </div></div>
+      </div>
+      <div class="atlas-inspector">
+        <div class="atlas-tabs" id="hudMobileTabs" role="group" aria-label="Detail petak">
+          <button class="hud-mobile-tab active" data-tab="telemetry" aria-pressed="true">Kondisi petak</button>
+          <button class="hud-mobile-tab" data-tab="spk" aria-pressed="false">Rekomendasi</button>
+        </div>
+        <aside class="field-panel mobile-active" id="panelLeft">
           <div class="hud-panel__header">
             <div class="hud-panel__title-wrap">
-              <span class="hud-panel__icon">📡</span>
-              <h2 class="hud-panel__title">Telemetri Plot</h2>
-              <span class="hud-chip hud-chip--demo-sm" id="hudLeftDemoBadge">DEMO</span>
+
+              <h2 class="hud-panel__title">Kondisi petak</h2>
+
             </div>
-            <button class="hud-panel__toggle" id="btnToggleLeft" title="Lipat Panel Kiri" aria-label="Lipat panel kiri">
-              <span class="toggle-icon">◀</span>
-            </button>
           </div>
 
           <div class="hud-panel__content" id="panelLeftContent">
             <!-- Plot Meta Box -->
             <div class="plot-meta-box">
-              <div class="plot-meta-box__title" id="plotMetaName">Blok Argo-01 (Dusun Klerek)</div>
+              <div class="plot-meta-box__title" id="plotMetaName">Petak Argo-01 (Dusun Klerek)</div>
               <div class="plot-meta-box__dusun" id="plotMetaDusun">Dusun Klerek, Desa Torongrejo</div>
               <div class="plot-meta-box__tags">
-                <span class="meta-tag" id="plotMetaLuas">📐 0.85 Ha</span>
-                <span class="meta-tag" id="plotMetaTanah">🌱 Andosol</span>
+                <span class="meta-tag" id="plotMetaLuas">600 m²</span>
+                <span class="meta-tag" id="plotMetaTanah">Andosol</span>
                 <span class="meta-tag meta-tag--node" id="plotMetaNode">ESP32-BATU-01</span>
               </div>
             </div>
@@ -131,7 +99,7 @@
             <div class="telemetry-grid">
               <!-- Card 1: Soil Moisture -->
               <div class="telemetry-card">
-                <div class="telemetry-card__label">💧 Kelembapan</div>
+                <div class="telemetry-card__label">Kelembapan tanah</div>
                 <div class="telemetry-card__value mono" id="teleValMoisture">58.4<span class="unit">%</span></div>
                 <div class="telemetry-card__bottom">
                   <span class="telemetry-card__badge" id="teleBadgeMoisture">Optimal</span>
@@ -141,7 +109,7 @@
 
               <!-- Card 2: Soil pH -->
               <div class="telemetry-card">
-                <div class="telemetry-card__label">⚗️ pH Tanah</div>
+                <div class="telemetry-card__label">pH tanah</div>
                 <div class="telemetry-card__value mono" id="teleValPH">6.40<span class="unit">pH</span></div>
                 <div class="telemetry-card__bottom">
                   <span class="telemetry-card__badge" id="teleBadgePH">Optimal</span>
@@ -151,7 +119,7 @@
 
               <!-- Card 3: Air Temperature -->
               <div class="telemetry-card">
-                <div class="telemetry-card__label">🌡️ Suhu Udara</div>
+                <div class="telemetry-card__label">Suhu udara</div>
                 <div class="telemetry-card__value mono" id="teleValTemp">21.8<span class="unit">°C</span></div>
                 <div class="telemetry-card__bottom">
                   <span class="telemetry-card__badge" id="teleBadgeTemp">Optimal</span>
@@ -161,7 +129,7 @@
 
               <!-- Card 4: Air Relative Humidity -->
               <div class="telemetry-card">
-                <div class="telemetry-card__label">💨 RH Udara</div>
+                <div class="telemetry-card__label">Kelembapan udara</div>
                 <div class="telemetry-card__value mono" id="teleValHumidity">78.0<span class="unit">%</span></div>
                 <div class="telemetry-card__bottom">
                   <span class="telemetry-card__badge" id="teleBadgeHumidity">Optimal</span>
@@ -173,58 +141,55 @@
             <!-- Geometry Validation Status Row -->
             <div class="polygon-status-box">
               <div class="polygon-status-box__header">
-                <span class="polygon-status-box__title">⚠️ Validasi Geometri:</span>
-                <span class="polygon-status-pill">Menunggu GPS Tracking</span>
+                <span class="polygon-status-box__title">Batas petak</span>
+                <span class="polygon-status-pill">Sementara</span>
               </div>
               <div class="polygon-status-box__text" id="plotGeometryStatus">
-                Placeholder Terkalibrasi Skala (0.85 Ha) — Menunggu Tracking GPS NEO-6M
+                Contoh petak 20 × 30 m — menunggu pengukuran GPS
               </div>
             </div>
 
             <!-- Scroll Action Button -->
-            <a href="#kontrol" class="hud-scroll-btn" id="btnScrollDown">
-              <span>Buka Panel Grafik & Tabel</span>
-              <span class="btn-arrow">↓</span>
+            <a href="#tabel" class="hud-scroll-btn" id="btnScrollDown">
+              <span>Lihat riwayat sensor</span>
+
             </a>
           </div>
         </aside>
 
-        <!-- PANEL KANAN: REKOMENDASI UTAMA FUZZY TOPSIS -->
-        <aside class="hud-panel hud-panel--right glass-panel" id="panelRight">
+        <!-- PANEL KANAN: REKOMENDASI UTAMA FUZZY SAW -->
+        <aside class="field-panel" id="panelRight">
           <div class="hud-panel__header">
             <div class="hud-panel__title-wrap">
-              <span class="hud-panel__icon">🏆</span>
-              <h2 class="hud-panel__title">Rekomendasi Utama (Fuzzy TOPSIS)</h2>
-              <span class="hud-chip hud-chip--demo-sm" id="hudRightDemoBadge">DEMO</span>
+
+              <h2 class="hud-panel__title">Rekomendasi tanam</h2>
+
             </div>
-            <button class="hud-panel__toggle" id="btnToggleRight" title="Lipat Panel Kanan" aria-label="Lipat panel kanan">
-              <span class="toggle-icon">▶</span>
-            </button>
           </div>
 
           <div class="hud-panel__content" id="panelRightContent">
             <!-- Rank 1 Showcase Box -->
             <div class="rank-hero-box">
               <div class="rank-hero-box__top">
-                <span class="rank-hero-box__badge">Peringkat 1</span>
-                <span class="rank-hero-box__cc-label">Closeness Coefficient (CC)</span>
+                <span class="rank-hero-box__badge" id="spkRankBadge">—</span>
+                <span class="rank-hero-box__score-label">Skor Fuzzy SAW</span>
               </div>
               <div class="rank-hero-box__main">
                 <div class="rank-hero-box__commodity">
-                  <span class="commodity-emoji" id="spkHeroEmoji">🧅</span>
-                  <span class="commodity-name" id="spkHeroName">Bawang Merah</span>
+
+                  <span class="commodity-name" id="spkHeroName">Menghitung…</span>
                 </div>
-                <div class="rank-hero-box__score mono" id="spkHeroScore">0.8421</div>
+                <div class="rank-hero-box__score mono" id="spkHeroScore">—</div>
               </div>
 
               <!-- Suitability Bar -->
               <div class="suitability-bar-wrap">
                 <div class="suitability-bar-header">
                   <span>Indeks Kesesuaian Agroklimat</span>
-                  <span class="mono" id="spkHeroPercent">84.2%</span>
+                  <span class="mono" id="spkHeroPercent">—</span>
                 </div>
                 <div class="suitability-bar-track">
-                  <div class="suitability-bar-fill" id="spkHeroBar" style="width: 84.2%;"></div>
+                  <div class="suitability-bar-fill" id="spkHeroBar" style="width: 0%;"></div>
                 </div>
               </div>
             </div>
@@ -239,7 +204,7 @@
 
             <!-- Ranks 2 - 5 List -->
             <div class="runner-up-section">
-              <div class="runner-up-title">Alternatif Peringkat 2–5:</div>
+              <div class="runner-up-title">Komoditas lain</div>
               <ul class="runner-up-list" id="spkRunnerUpList">
                 <!-- Pre-populated / dynamically updated by main.js -->
               </ul>
@@ -247,86 +212,61 @@
 
             <!-- Legend & Weight Info -->
             <div class="hud-legend-bar">
-              <span>* Bobot sementara: Kel. Tanah 30%, pH 30%, Suhu 20%, RH 20% &bull; CC = Jarak Solusi Ideal</span>
+              <span>* Bobot sementara: Kel. Tanah 30%, pH 30%, Suhu 20%, RH 20%</span>
             </div>
 
             <!-- Detail Link -->
             <div class="hud-spk-detail-link">
-              <a href="#rekomendasi" class="link-detail-spk">Detail Matriks Bobot & Grafik Radar →</a>
+              <a href="#rekomendasi" class="link-detail-spk">Lihat peringkat dan rincian skor</a>
             </div>
           </div>
         </aside>
 
       </div>
-
-      <!-- MOBILE BOTTOM SHEET CONTROLLER (<768px) -->
-      <div class="hud-mobile-sheet-tabs" id="hudMobileTabs">
-        <button class="hud-mobile-tab active" data-tab="telemetry">📊 Telemetri Plot</button>
-        <button class="hud-mobile-tab" data-tab="spk">🏆 Rekomendasi SPK</button>
-      </div>
-
-      <!-- BOTTOM BAR MELAYANG -->
-      <footer class="hud-bottombar glass-panel">
-        <div class="hud-bottombar__info">
-          <span>🏛️ Sumber Batas: <strong>Badan Informasi Geospasial (BIG)</strong> — OBJECTID 80431</span>
-          <span class="dot-sep">&bull;</span>
-          <span>Luas: <strong>328,16 Ha</strong></span>
-          <span class="dot-sep">&bull;</span>
-          <span>Peta: <strong>Esri & CARTO</strong></span>
-          <span class="dot-sep">&bull;</span>
-          <span>Cuaca: <strong>Open-Meteo</strong></span>
-        </div>
-        <div class="hud-bottombar__coords mono">
-          <span class="coords-icon">📍</span>
-          <span id="hudCoordsLive">-7.8832° S, 112.5586° E</span>
-        </div>
-      </footer>
-
     </div>
   </section>
-
   <!-- ═══════════════════════════════════════════ -->
   <!-- SECTION: SUMMARY HERO STATS                 -->
   <!-- ═══════════════════════════════════════════ -->
   <section class="hero" id="hero">
     <div class="container">
       <div class="hero__header animate-on-scroll">
-        <h2 class="hero__title">Ringkasan Pemantauan Agroklimat</h2>
+        <h2 class="hero__title">Pengukuran terakhir</h2>
         <p class="hero__subtitle">
-          Agregasi telemetri kondisi lahan aktif dan parameter mikroklimat Desa Torongrejo.
+          Pembacaan tanah dan cuaca untuk petak yang dipilih.
         </p>
       </div>
 
       <div class="summary-cards animate-on-scroll">
         <!-- Card: Total Plot -->
         <div class="summary-card">
-          <div class="summary-card__icon">📍</div>
+
           <div class="summary-card__value" id="summaryPlots">4</div>
-          <div class="summary-card__label">Total Plot Lahan</div>
+          <div class="summary-card__label">Jumlah petak</div>
           <span class="summary-card__badge badge--good">Argo 01–04</span>
         </div>
 
         <!-- Card: Avg Moisture -->
         <div class="summary-card">
-          <div class="summary-card__icon">💧</div>
+
           <div class="summary-card__value" id="summaryMoisture">—</div>
-          <div class="summary-card__label">Rata-rata Kel. Tanah</div>
+          <div class="summary-card__label">Kelembapan tanah terakhir</div>
           <span class="summary-card__badge" id="badgeMoisture"></span>
         </div>
 
         <!-- Card: Avg pH -->
         <div class="summary-card">
-          <div class="summary-card__icon">⚗️</div>
+
           <div class="summary-card__value" id="summaryPH">—</div>
-          <div class="summary-card__label">Rata-rata pH Tanah</div>
+          <div class="summary-card__label">pH tanah terakhir</div>
           <span class="summary-card__badge" id="badgePH"></span>
         </div>
 
         <!-- Card: Avg Weather Temperature -->
         <div class="summary-card">
-          <div class="summary-card__icon">🌡️</div>
+
           <div class="summary-card__value" id="summaryTemp">—</div>
-          <div class="summary-card__label">Suhu Udara Rata-rata</div>
+          <div class="summary-card__label">Suhu udara petak</div>
           <span class="summary-card__badge badge--good" id="badgeTemp">Open-Meteo</span>
         </div>
       </div>
@@ -336,26 +276,41 @@
   <!-- ═══════════════════════════════════════════ -->
   <!-- SECTION: KONTROL DATA                      -->
   <!-- ═══════════════════════════════════════════ -->
-  <section class="section" id="kontrol">
+  <section class="section field-log" id="tabel">
     <div class="container">
-      <div class="section__header animate-on-scroll">
-        <h2 class="section__title">
-          <span class="section__title-icon">🔥</span>
-          Koneksi Cloud Firestore & Kontrol Telemetri
-        </h2>
-        <p class="section__desc">
-          Sinkronisasi telemetri mikrokontroler ESP32 secara real-time via Google Cloud Firestore. Channel aktif: <code class="inline-code" id="firestoreActivePath">lahan/argo_01/telemetry</code>.
-        </p>
-      </div>
+      <h2>Riwayat pengukuran</h2>
+      <div class="controls-bar">
+        <div class="control-group">
+          <label for="filterPlot">Petak</label>
+          <select id="filterPlot">
+            <option value="">Semua petak</option>
+          </select>
+        </div>
 
-      <!-- Firestore Connection Card -->
-      <div class="firestore-card animate-on-scroll">
+        <div class="control-group">
+          <label for="filterDateStart">Dari tanggal</label>
+          <input type="date" id="filterDateStart">
+        </div>
+
+        <div class="control-group">
+          <label for="filterDateEnd">Sampai tanggal</label>
+          <input type="date" id="filterDateEnd">
+        </div>
+
+        <div class="control-group" style="align-self: flex-end;">
+          <button class="btn btn--danger" id="btnReset">Hapus filter</button>
+        </div>
+      </div>
+      <div id="tableContainer"></div>
+      <details id="kontrol" class="sensor-details">
+        <summary>Informasi sensor dan koneksi</summary>
+        <div class="firestore-card">
         <div class="firestore-card__header">
           <div class="firestore-card__brand">
-            <span class="firestore-card__icon">🔥</span>
+
             <div>
-              <div class="firestore-card__title">Google Cloud Firestore Telemetry Stream</div>
-              <div class="firestore-card__subtitle">ESP32 Smart Agricultural Nodes &bull; Desa Torongrejo</div>
+              <div class="firestore-card__title">Koneksi Firestore</div>
+              <div class="firestore-card__subtitle">Sensor ESP32 · Torongrejo</div>
             </div>
           </div>
           <div class="firestore-card__status" id="firestoreStatusBadge">
@@ -386,67 +341,16 @@
           </div>
         </div>
       </div>
-
-      <!-- Filter Controls -->
-      <div class="controls-bar animate-on-scroll">
-        <div class="control-group">
-          <label for="filterPlot">Pilih Plot Lahan</label>
-          <select id="filterPlot">
-            <option value="">Semua Plot</option>
-          </select>
-        </div>
-
-        <div class="control-group">
-          <label for="filterDateStart">Tanggal Awal</label>
-          <input type="date" id="filterDateStart">
-        </div>
-
-        <div class="control-group">
-          <label for="filterDateEnd">Tanggal Akhir</label>
-          <input type="date" id="filterDateEnd">
-        </div>
-
-        <div class="control-group" style="align-self: flex-end;">
-          <button class="btn btn--danger" id="btnReset">🔄 Reset Filter</button>
-        </div>
-      </div>
+      </details>
     </div>
   </section>
 
-  <!-- ═══════════════════════════════════════════ -->
-  <!-- SECTION: TABEL DATA HISTORIS               -->
-  <!-- ═══════════════════════════════════════════ -->
-  <section class="section" id="tabel">
-    <div class="container">
-      <div class="section__header animate-on-scroll">
-        <h2 class="section__title">
-          <span class="section__title-icon">📋</span>
-          Tabel Data Historis Sensor
-        </h2>
-        <p class="section__desc">
-          Data historis sensor dengan paginasi dan pengurutan interaktif per kolom. Klik tombol Export untuk mengunduh berkas CSV.
-        </p>
-      </div>
-
-      <div class="animate-on-scroll" id="tableContainer">
-        <!-- Table rendered by table.js -->
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══════════════════════════════════════════ -->
-  <!-- SECTION: GRAFIK TREN                       -->
-  <!-- ═══════════════════════════════════════════ -->
   <section class="section" id="grafik">
     <div class="container">
       <div class="section__header animate-on-scroll">
         <h2 class="section__title">
-          <span class="section__title-icon">📈</span>
-          Grafik Tren Parameter Agroklimat
+          Perubahan kondisi petak
         </h2>
-        <p class="section__desc">
-          Visualisasi tren kelembapan tanah, pH tanah, suhu udara, dan kelembapan relatif udara terhadap deret waktu.
-        </p>
       </div>
 
       <!-- Weather Card -->
@@ -468,11 +372,10 @@
     <div class="container">
       <div class="section__header animate-on-scroll">
         <h2 class="section__title">
-          <span class="section__title-icon">🧮</span>
-          Rekomendasi Komoditas — SPK Fuzzy TOPSIS
+          Rekomendasi tanam (Fuzzy SAW)
         </h2>
         <p class="section__desc" id="spkSectionDesc">
-          Perankingan 14 komoditas hortikultura Kota Batu berdasarkan kedekatan terhadap rentang ideal 4 kriteria agroklimat: Kelembapan Tanah (30%), pH Tanah (30%), Suhu Udara (20%), Kelembapan Udara (20%) — <span class="badge-provisional">bobot sementara</span>.
+          Untuk setiap petak, 14 komoditas dibandingkan berdasarkan kecocokan dengan rentang idealnya. Nilai fuzzy tiap kriteria dibagi nilai tertinggi di antara komoditas, lalu dijumlahkan sesuai bobot. <span class="badge-provisional">Bobot sementara</span>
         </p>
       </div>
 
@@ -485,9 +388,9 @@
         <!-- Detail / Radar Chart -->
         <div id="spkDetail">
           <div class="spk-detail">
-            <div class="spk-detail__title">📊 Perbandingan Kriteria Agroklimat (Top 5)</div>
+            <div class="spk-detail__title">Kesesuaian lima komoditas teratas</div>
             <div class="empty-state" style="padding: 2rem;">
-              <div class="empty-state__icon">📊</div>
+
               <div class="empty-state__text">Menunggu analisis SPK</div>
               <div class="empty-state__hint">Grafik radar akan muncul secara otomatis.</div>
             </div>
@@ -504,7 +407,7 @@
     <div class="container">
       <div class="footer__inner">
         <div class="footer__text">
-          🌾 <strong>AgriSense Spatial OS</strong> — Smart Agricultural Sensing & GIS Decision Support System
+          <strong>AgriSense Spatial OS</strong> — Smart Agricultural Sensing & GIS Decision Support System
         </div>
         <div class="footer__attribution">
           Tugas Akhir D3 — Pengembangan Alat IoT untuk Pemetaan Lahan Pertanian
@@ -513,8 +416,8 @@
           <br>
           Batas Wilayah: <a href="https://tanahair.indonesia.go.id" target="_blank">Badan Informasi Geospasial (BIG)</a> |
           Data cuaca: <a href="https://open-meteo.com" target="_blank">Open-Meteo</a> |
-          Peta: <a href="https://www.esri.com" target="_blank">Esri World Imagery</a> &bull; <a href="https://carto.com" target="_blank">CARTO Dark</a> |
-          SPK: Fuzzy TOPSIS 4 Kriteria Fit-to-Range
+          Peta: <a href="https://www.esri.com" target="_blank">Esri World Imagery</a> &bull; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> |
+          SPK: Fuzzy SAW 4 Kriteria Fit-to-Range
         </div>
       </div>
     </div>
@@ -536,7 +439,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
 
   <!-- Application modules -->
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=teks1"></script>
 
 </body>
 </html>

@@ -71,11 +71,11 @@ function sortData() {
 function getColumns() {
   return [
     { key: 'timestamp',     label: 'Waktu',          format: formatTimestamp },
-    { key: 'plot_id',       label: 'Plot Lahan',     format: v => v },
-    { key: 'lat',           label: 'Latitude',       format: v => v?.toFixed(4) },
-    { key: 'lon',           label: 'Longitude',      format: v => v?.toFixed(4) },
-    { key: 'soil_moisture', label: 'Kel. Tanah (%)', format: formatMoisture },
-    { key: 'ph',            label: 'pH Tanah',       format: formatPH }
+    { key: 'plot_id',       label: 'Petak',     format: v => v },
+    { key: 'soil_moisture', label: 'Kelembapan tanah', format: formatMoisture },
+    { key: 'ph',            label: 'pH tanah',       format: formatPH },
+    { key: 'lat',           label: 'Lintang',       format: v => v?.toFixed(4) },
+    { key: 'lon',           label: 'Bujur',      format: v => v?.toFixed(4) },
   ];
 }
 
@@ -98,15 +98,15 @@ function render() {
           Menampilkan ${currentData.length === 0 ? 0 : startIdx + 1}–${endIdx} dari ${currentData.length} data
         </div>
         <button class="btn btn--sm" id="btnExportCSV">
-          📥 Export CSV
+          Unduh CSV
         </button>
       </div>
 
       ${currentData.length === 0 
         ? `<div class="empty-state">
-            <div class="empty-state__icon">📋</div>
+
             <div class="empty-state__text">Belum ada data</div>
-            <div class="empty-state__hint">Menunggu telemetri Firestore atau pilih blok lahan.</div>
+            <div class="empty-state__hint">Coba pilih petak atau tanggal lain.</div>
           </div>` 
         : `
       <div style="overflow-x: auto;">

@@ -3,18 +3,18 @@
  * 
  * Central module managing:
  * 1. GIS Spatial HUD (Leaflet, BIG boundary, 4 plots, landmark, basemap toggle)
- * 2. Google Cloud Firestore Real-time Telemetry & SPK Fuzzy TOPSIS integration
+ * 2. Google Cloud Firestore Real-time Telemetry & SPK Fuzzy SAW integration
  * 3. Synchronization between Map Polygons and Plot Chips
  * 4. Telemetry Analytics & Historical Visualization (Charts & Table)
  */
 
 import { exportToCSV, getPlotIds, filterData, getLatestPerPlot, computeSummary } from './parser.js';
 import { initFirestoreService, subscribeToPlot, generateInitialTelemetryHistory, getFirestorePath, getSensorNode } from './firestore.js';
-import { initMap, loadGis, selectPlot, onPlotSelect, resetView, setBasemap, onMouseMove, getPlotCentroid, getPlotFeatures } from './map.js';
-import { fetchWeather, renderWeatherCard } from './weather.js';
-import { calculateFuzzyTopsis, renderSPKResults, SPK_CONFIG } from './spk.js';
-import { renderTable, updateTable } from './table.js';
-import { renderCharts } from './charts.js';
+import { initMap, loadGis, selectPlot, onPlotSelect, resetView, setBasemap, onMouseMove, getPlotCentroid, getPlotFeatures } from './map.js?v=teks1';
+import { fetchWeather, renderWeatherCard } from './weather.js?v=teks1';
+import { calculateFuzzySaw, renderSPKResults, SPK_CONFIG } from './spk.js?v=teks1';
+import { renderTable, updateTable } from './table.js?v=teks1';
+import { renderCharts } from './charts.js?v=teks1';
 
 // ──────────────────────────────────────────────
 // APPLICATION STATE
@@ -27,12 +27,12 @@ const state = {
   demoTelemetry: {
     argo_01: {
       plot_id: 'argo_01',
-      name: 'Blok Argo-01 (Dusun Klerek)',
+      name: 'Petak Argo-01 (Dusun Klerek)',
       dusun: 'Dusun Klerek, Desa Torongrejo',
-      luas_ha: 0.85,
+      luas_ha: 0.06,
       jenis_tanah: 'Andosol',
       sensor_node: 'ESP32-BATU-01',
-      status_validasi_geometri: 'Placeholder Terkalibrasi Skala (0.85 Ha) - Menunggu Tracking GPS NEO-6M',
+      status_validasi_geometri: 'Contoh petak 20 × 30 m — menunggu pengukuran GPS',
       soil_moisture: 58.4,
       ph: 6.4,
       air_temp: 21.8,
@@ -40,12 +40,12 @@ const state = {
     },
     argo_02: {
       plot_id: 'argo_02',
-      name: 'Blok Argo-02 (Dusun Krajan - Poktan Argo Mulyo)',
+      name: 'Petak Argo-02 (Dusun Krajan - Poktan Argo Mulyo)',
       dusun: 'Dusun Krajan, Desa Torongrejo',
-      luas_ha: 1.20,
+      luas_ha: 0.06,
       jenis_tanah: 'Lempung Berpasir',
       sensor_node: 'ESP32-BATU-02',
-      status_validasi_geometri: 'Placeholder Terkalibrasi Skala (1.20 Ha) - Menunggu Tracking GPS NEO-6M',
+      status_validasi_geometri: 'Contoh petak 20 × 30 m — menunggu pengukuran GPS',
       soil_moisture: 62.1,
       ph: 6.6,
       air_temp: 22.4,
@@ -53,12 +53,12 @@ const state = {
     },
     argo_03: {
       plot_id: 'argo_03',
-      name: 'Blok Argo-03 (Lembah Brantas Torongrejo)',
+      name: 'Petak Argo-03 (Lembah Brantas Torongrejo)',
       dusun: 'Dusun Krajan Selatan, Desa Torongrejo',
-      luas_ha: 0.95,
+      luas_ha: 0.06,
       jenis_tanah: 'Tanah Humus Aluvial',
       sensor_node: 'ESP32-BATU-03',
-      status_validasi_geometri: 'Placeholder Terkalibrasi Skala (0.95 Ha) - Menunggu Tracking GPS NEO-6M',
+      status_validasi_geometri: 'Contoh petak 20 × 30 m — menunggu pengukuran GPS',
       soil_moisture: 68.5,
       ph: 6.8,
       air_temp: 20.6,
@@ -66,12 +66,12 @@ const state = {
     },
     argo_04: {
       plot_id: 'argo_04',
-      name: 'Blok Argo-04 (Dusun Ngujung Timur)',
+      name: 'Petak Argo-04 (Dusun Ngujung Timur)',
       dusun: 'Dusun Ngujung, Desa Torongrejo',
-      luas_ha: 1.50,
+      luas_ha: 0.06,
       jenis_tanah: 'Inceptisol',
       sensor_node: 'ESP32-BATU-04',
-      status_validasi_geometri: 'Placeholder Terkalibrasi Skala (1.50 Ha) - Menunggu Tracking GPS NEO-6M',
+      status_validasi_geometri: 'Contoh petak 20 × 30 m — menunggu pengukuran GPS',
       soil_moisture: 52.0,
       ph: 6.1,
       air_temp: 23.1,
@@ -146,8 +146,8 @@ async function initializeGisData() {
     }
 
     // Set initial plot selection
-    selectPlot(state.selectedPlotId);
-    showToast('info', 'Data spasial batas BIG & 4 blok lahan berhasil dimuat.');
+    selectPlot(state.selectedPlotId, { zoom: false });
+
   } catch (err) {
     console.error('Gagal memuat berkas GIS:', err);
     showToast('error', 'Gagal memuat data GIS. Menggunakan koordinat pusat desa fallback.');
@@ -161,17 +161,17 @@ async function initializeGisData() {
 function setupHudControls() {
   // Basemap switchers
   const btnEsri = document.getElementById('btnBasemapEsri');
-  const btnCarto = document.getElementById('btnBasemapCarto');
-  if (btnEsri && btnCarto) {
+  const btnDark = document.getElementById('btnBasemapDark');
+  if (btnEsri && btnDark) {
     btnEsri.addEventListener('click', () => {
       setBasemap('esri');
       btnEsri.classList.add('hud-btn--active');
-      btnCarto.classList.remove('hud-btn--active');
+      btnDark.classList.remove('hud-btn--active');
     });
 
-    btnCarto.addEventListener('click', () => {
-      setBasemap('carto');
-      btnCarto.classList.add('hud-btn--active');
+    btnDark.addEventListener('click', () => {
+      setBasemap('dark');
+      btnDark.classList.add('hud-btn--active');
       btnEsri.classList.remove('hud-btn--active');
     });
   }
@@ -213,31 +213,8 @@ function setupHudControls() {
   }
 
   // Panel Collapsible Toggles
-  const btnToggleLeft = document.getElementById('btnToggleLeft');
   const panelLeft = document.getElementById('panelLeft');
-  if (btnToggleLeft && panelLeft) {
-    btnToggleLeft.addEventListener('click', () => {
-      panelLeft.classList.toggle('collapsed');
-      const icon = btnToggleLeft.querySelector('.toggle-icon');
-      if (icon) {
-        icon.textContent = panelLeft.classList.contains('collapsed') ? '▶' : '◀';
-      }
-    });
-  }
-
-  const btnToggleRight = document.getElementById('btnToggleRight');
   const panelRight = document.getElementById('panelRight');
-  if (btnToggleRight && panelRight) {
-    btnToggleRight.addEventListener('click', () => {
-      panelRight.classList.toggle('collapsed');
-      const icon = btnToggleRight.querySelector('.toggle-icon');
-      if (icon) {
-        icon.textContent = panelRight.classList.contains('collapsed') ? '◀' : '▶';
-      }
-    });
-  }
-
-  // Mobile Bottom Sheet Tabs (<768px)
   const mobileTabs = document.getElementById('hudMobileTabs');
   if (mobileTabs) {
     mobileTabs.addEventListener('click', (e) => {
@@ -245,8 +222,10 @@ function setupHudControls() {
       if (!tab) return;
       const target = tab.dataset.tab;
 
-      mobileTabs.querySelectorAll('.hud-mobile-tab').forEach(t => t.classList.remove('active'));
-      tab.classList.add('active');
+      mobileTabs.querySelectorAll('.hud-mobile-tab').forEach(t => {
+        t.classList.toggle('active', t === tab);
+        t.setAttribute('aria-pressed', String(t === tab));
+      });
 
       if (target === 'telemetry') {
         panelLeft?.classList.add('mobile-active');
@@ -266,7 +245,7 @@ function setupHudControls() {
   if (btnScroll) {
     btnScroll.addEventListener('click', (e) => {
       e.preventDefault();
-      document.querySelector('#kontrol')?.scrollIntoView({ behavior: 'smooth' });
+      document.querySelector('#tabel')?.scrollIntoView({ behavior: 'smooth' });
     });
   }
 }
@@ -304,9 +283,9 @@ async function updateHudForPlot(plotId) {
 
   // Resolve plot metadata
   const meta = state.plotsMetadata.get(plotId) || state.demoTelemetry[plotId] || {};
-  const metaName = meta.name || `Blok ${plotId.toUpperCase()}`;
+  const metaName = meta.name || `Petak ${plotId.toUpperCase()}`;
   const metaDusun = meta.dusun ? `${meta.dusun}, Desa Torongrejo` : 'Desa Torongrejo, Kota Batu';
-  const metaLuas = meta.luas_ha ? `${meta.luas_ha} Ha` : '0.85 Ha';
+  const metaLuas = meta.luas_ha ? `${Math.round(meta.luas_ha * 10000).toLocaleString('id-ID')} m²` : '—';
   const metaTanah = meta.jenis_tanah || 'Andosol';
   const metaNode = meta.sensor_node || currentNode;
   const metaGeom = meta.status_validasi_geometri || 'Placeholder Terkalibrasi Skala - Menunggu Tracking GPS NEO-6M';
@@ -321,8 +300,8 @@ async function updateHudForPlot(plotId) {
 
   if (elName) elName.textContent = metaName;
   if (elDusun) elDusun.textContent = metaDusun;
-  if (elLuas) elLuas.textContent = `📐 ${metaLuas}`;
-  if (elTanah) elTanah.textContent = `🌱 ${metaTanah}`;
+  if (elLuas) elLuas.textContent = metaLuas;
+  if (elTanah) elTanah.textContent = metaTanah;
   if (elNode) elNode.textContent = metaNode;
   if (elGeom) elGeom.textContent = metaGeom;
 
@@ -342,6 +321,7 @@ async function updateHudForPlot(plotId) {
   const [lat, lon] = getPlotCentroid(plotId);
   try {
     const weather = await fetchWeather(lat, lon);
+    if (plotId !== state.selectedPlotId) return;
     state.activeWeatherData = weather;
     telemetry.air_temp = typeof weather.air_temp === 'number' ? weather.air_temp : (weather.avgTemperature || 22.0);
     telemetry.humidity = typeof weather.humidity === 'number' ? weather.humidity : (weather.avgHumidity || 75.0);
@@ -351,8 +331,10 @@ async function updateHudForPlot(plotId) {
     telemetry.humidity = telemetry.humidity || 75.0;
   }
 
-  // Run SPK Fuzzy TOPSIS for this plot
-  const spkResults = calculateFuzzyTopsis(
+  if (plotId !== state.selectedPlotId) return;
+
+  // Run SPK Fuzzy SAW for this plot
+  const spkResults = calculateFuzzySaw(
     { soil_moisture: telemetry.soil_moisture, ph: telemetry.ph },
     { air_temp: telemetry.air_temp, humidity: telemetry.humidity },
     SPK_CONFIG.weights
@@ -466,13 +448,13 @@ function updateSpkShowcase(spkResults, telemetry) {
   const top = spkResults[0];
   if (!top) return;
 
-  const emojiEl = document.getElementById('spkHeroEmoji');
   const nameEl = document.getElementById('spkHeroName');
   const scoreEl = document.getElementById('spkHeroScore');
   const percentEl = document.getElementById('spkHeroPercent');
   const barEl = document.getElementById('spkHeroBar');
 
-  if (emojiEl) emojiEl.textContent = top.emoji;
+  const rankBadge = document.getElementById('spkRankBadge');
+  if (rankBadge) rankBadge.textContent = spkResults[1]?.rank === 1 ? 'Peringkat 1 bersama' : 'Peringkat 1';
   if (nameEl) nameEl.textContent = top.name;
   if (scoreEl) scoreEl.textContent = (top.score).toFixed(4);
   const pct = (top.score * 100).toFixed(1);
@@ -511,13 +493,13 @@ function updateSpkShowcase(spkResults, telemetry) {
 
     chipsContainer.innerHTML = items.map(it => {
       let statusClass = 'status--match';
-      let statusText = '✓ Sesuai';
+      let statusText = 'Sesuai';
       if (it.score < 0.6) {
         statusClass = 'status--miss';
-        statusText = '✗ Jauh';
+        statusText = 'Jauh';
       } else if (it.score < 0.9) {
         statusClass = 'status--near';
-        statusText = '~ Dekat';
+        statusText = 'Dekat';
       }
 
       return `
@@ -541,9 +523,9 @@ function updateSpkShowcase(spkResults, telemetry) {
       <li class="runner-up-item">
         <div class="runner-up-item__info">
           <span class="runner-up-item__rank">#${r.rank}</span>
-          <span>${r.emoji} ${r.name}</span>
+          <span>${r.name}</span>
         </div>
-        <div class="runner-up-item__score mono">CC ${(r.score).toFixed(4)}</div>
+        <div class="runner-up-item__score mono">${(r.score).toFixed(4)}</div>
       </li>
     `).join('');
   }
@@ -687,7 +669,7 @@ function populateFilters() {
   const plotSelect = document.getElementById('filterPlot');
   if (!plotSelect) return;
 
-  plotSelect.innerHTML = '<option value="">Semua Plot</option>';
+  plotSelect.innerHTML = '<option value="">Semua petak</option>';
   state.plotIds.forEach(id => {
     plotSelect.innerHTML += `<option value="${id}">${id}</option>`;
   });
@@ -752,26 +734,9 @@ function handleExportCSV() {
 // ──────────────────────────────────────────────
 
 function setupNavigation() {
-  const toggle = document.getElementById('navToggle');
-  const links = document.getElementById('navLinks');
-
-  if (toggle && links) {
-    toggle.addEventListener('click', () => {
-      links.classList.toggle('open');
-      toggle.textContent = links.classList.contains('open') ? '✕' : '☰';
-    });
-
-    links.querySelectorAll('a').forEach(link => {
-      link.addEventListener('click', () => {
-        links.classList.remove('open');
-        toggle.textContent = '☰';
-      });
-    });
-  }
-
   // Active section tracking
   const sections = document.querySelectorAll('section[id]');
-  const navLinks = document.querySelectorAll('.navbar__links a');
+  const navLinks = document.querySelectorAll('.atlas-nav nav a');
 
   const observer = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
@@ -809,18 +774,14 @@ function showToast(type, message) {
   const container = document.getElementById('toastContainer');
   if (!container) return;
 
-  const icons = {
-    success: '✅',
-    error: '❌',
-    warning: '⚠️',
-    info: 'ℹ️'
-  };
+  const labels = { success: 'Berhasil', error: 'Gagal', warning: 'Perhatian' };
 
   const toast = document.createElement('div');
   toast.className = `toast toast--${type}`;
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
   toast.innerHTML = `
-    <span class="toast__icon">${icons[type] || 'ℹ️'}</span>
-    <span>${message}</span>
+
+    <span>${labels[type] ? `<strong>${labels[type]}</strong> · ` : ''}${message}</span>
     <button class="toast__close" aria-label="Tutup notifikasi">✕</button>
   `;
 

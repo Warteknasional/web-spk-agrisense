@@ -114,7 +114,7 @@ export function renderCharts(data, containerId, weatherData = null) {
   if (!data || data.length === 0) {
     container.innerHTML = `
       <div class="empty-state">
-        <div class="empty-state__icon">📈</div>
+
         <div class="empty-state__text">Belum ada data untuk grafik</div>
         <div class="empty-state__hint">Menunggu telemetri Firestore atau pilih blok lahan.</div>
       </div>
@@ -129,15 +129,15 @@ export function renderCharts(data, containerId, weatherData = null) {
   container.innerHTML = `
     <div class="charts-grid">
       <div class="chart-card">
-        <div class="chart-card__title">💧 Kelembapan Tanah (%)</div>
+        <div class="chart-card__title">Kelembapan Tanah (%)</div>
         <div style="height: 280px;"><canvas id="chartMoisture"></canvas></div>
       </div>
       <div class="chart-card">
-        <div class="chart-card__title">⚗️ pH Tanah</div>
+        <div class="chart-card__title">pH Tanah</div>
         <div style="height: 280px;"><canvas id="chartPH"></canvas></div>
       </div>
       <div class="chart-card chart-card--wide">
-        <div class="chart-card__title">🌦️ Cuaca Lingkungan (Suhu Udara & Kelembapan Udara)</div>
+        <div class="chart-card__title">Suhu dan kelembapan udara</div>
         <div style="height: 280px;"><canvas id="chartWeather"></canvas></div>
       </div>
     </div>

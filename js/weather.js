@@ -224,39 +224,39 @@ export function renderWeatherCard(weather, container) {
   container.innerHTML = `
     <div class="weather-card">
       <div class="weather-card__header">
-        <div class="weather-card__title">🌦️ Kondisi Cuaca Saat Ini</div>
+        <div class="weather-card__title">Cuaca saat ini</div>
         ${fungalRisk.level !== 'unknown' 
           ? `<span class="summary-card__badge ${fungalRisk.badgeClass}">${fungalRisk.label}</span>`
           : ''}
       </div>
       <div class="weather-grid">
         <div class="weather-item">
-          <div class="weather-item__icon">${current.icon}</div>
+
           <div class="weather-item__value">${current.temperature}°C</div>
           <div class="weather-item__label">Suhu Udara</div>
         </div>
         <div class="weather-item">
-          <div class="weather-item__icon">💧</div>
+
           <div class="weather-item__value">${current.humidity}%</div>
           <div class="weather-item__label">Kelembapan Udara</div>
         </div>
         <div class="weather-item">
-          <div class="weather-item__icon">🌧️</div>
+
           <div class="weather-item__value">${totalPrecipitation} mm</div>
           <div class="weather-item__label">Curah Hujan (7 hari)</div>
         </div>
         <div class="weather-item">
-          <div class="weather-item__icon">💨</div>
+
           <div class="weather-item__value">${current.windSpeed} km/h</div>
           <div class="weather-item__label">Kecepatan Angin</div>
         </div>
         <div class="weather-item">
-          <div class="weather-item__icon">📊</div>
+
           <div class="weather-item__value">${avgHumidity}%</div>
           <div class="weather-item__label">Rata-rata Kelembapan</div>
         </div>
         <div class="weather-item">
-          <div class="weather-item__icon">${current.icon}</div>
+
           <div class="weather-item__value" style="font-size: 0.9rem;">${current.description}</div>
           <div class="weather-item__label">Kondisi</div>
         </div>

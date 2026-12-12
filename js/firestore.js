@@ -223,3 +223,4 @@ export function getFirestorePath(plotId) {
 export function getSensorNode(plotId) {
   return FIRESTORE_PATHS[plotId]?.node || 'ESP32-BATU-01';
 }
+

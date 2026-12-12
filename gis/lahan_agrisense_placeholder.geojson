@@ -498,55 +498,39 @@
       "properties": {
         "feature_type": "agricultural_plot",
         "plot_id": "argo_01",
-        "name": "Blok Argo-01 (Dusun Klerek)",
+        "name": "Petak Argo-01 (Dusun Klerek)",
         "dusun": "Dusun Klerek",
         "desa": "Torongrejo",
-        "luas_ha": 0.85,
-        "luas_geodetik_ha": 0.8504,
+        "luas_ha": 0.06,
+        "luas_geodetik_ha": 0.06,
         "jenis_tanah": "Andosol",
         "firestore_path": "lahan/argo_01/telemetry",
         "sensor_node": "ESP32-BATU-01",
-        "status_validasi_geometri": "Placeholder Terkalibrasi Skala (0.85 Ha) - Menunggu Tracking GPS NEO-6M"
+        "status_validasi_geometri": "Contoh petak 20 × 30 m — menunggu pengukuran GPS"
       },
       "geometry": {
         "type": "Polygon",
         "coordinates": [
           [
             [
-              112.5537,
-              -7.878455
+              112.55429795,
+              -7.87893283
             ],
             [
-              112.554109,
-              -7.878401
+              112.55447774,
+              -7.87890909
             ],
             [
-              112.554637,
-              -7.878483
+              112.55444203,
+              -7.87864017
             ],
             [
-              112.554728,
-              -7.878755
+              112.55426224,
+              -7.87866391
             ],
             [
-              112.554655,
-              -7.879127
-            ],
-            [
-              112.554245,
-              -7.879181
-            ],
-            [
-              112.553763,
-              -7.879108
-            ],
-            [
-              112.553672,
-              -7.878782
-            ],
-            [
-              112.5537,
-              -7.878455
+              112.55429795,
+              -7.87893283
             ]
           ]
         ]
@@ -558,55 +542,39 @@
       "properties": {
         "feature_type": "agricultural_plot",
         "plot_id": "argo_02",
-        "name": "Blok Argo-02 (Dusun Krajan - Poktan Argo Mulyo)",
+        "name": "Petak Argo-02 (Dusun Krajan - Poktan Argo Mulyo)",
         "dusun": "Dusun Krajan",
         "desa": "Torongrejo",
-        "luas_ha": 1.2,
-        "luas_geodetik_ha": 1.2001,
+        "luas_ha": 0.06,
+        "luas_geodetik_ha": 0.06,
         "jenis_tanah": "Lempung Berpasir",
         "firestore_path": "lahan/argo_02/telemetry",
         "sensor_node": "ESP32-BATU-02",
-        "status_validasi_geometri": "Placeholder Terkalibrasi Skala (1.20 Ha) - Menunggu Tracking GPS NEO-6M"
+        "status_validasi_geometri": "Contoh petak 20 × 30 m — menunggu pengukuran GPS"
       },
       "geometry": {
         "type": "Polygon",
         "coordinates": [
           [
             [
-              112.557989,
-              -7.882806
+              112.5585226,
+              -7.88332428
             ],
             [
-              112.558459,
-              -7.88275
+              112.55870268,
+              -7.88330282
             ],
             [
-              112.559117,
-              -7.882788
+              112.5586704,
+              -7.88303347
             ],
             [
-              112.559239,
-              -7.883088
+              112.55849032,
+              -7.88305493
             ],
             [
-              112.559183,
-              -7.883556
-            ],
-            [
-              112.558713,
-              -7.883631
-            ],
-            [
-              112.558111,
-              -7.883575
-            ],
-            [
-              112.557961,
-              -7.883237
-            ],
-            [
-              112.557989,
-              -7.882806
+              112.5585226,
+              -7.88332428
             ]
           ]
         ]
@@ -618,55 +586,39 @@
       "properties": {
         "feature_type": "agricultural_plot",
         "plot_id": "argo_03",
-        "name": "Blok Argo-03 (Lembah Brantas Torongrejo)",
+        "name": "Petak Argo-03 (Lembah Brantas Torongrejo)",
         "dusun": "Dusun Krajan Selatan",
         "desa": "Torongrejo",
-        "luas_ha": 0.95,
-        "luas_geodetik_ha": 0.9496,
+        "luas_ha": 0.06,
+        "luas_geodetik_ha": 0.06,
         "jenis_tanah": "Tanah Humus Aluvial",
         "firestore_path": "lahan/argo_03/telemetry",
         "sensor_node": "ESP32-BATU-03",
-        "status_validasi_geometri": "Placeholder Terkalibrasi Skala (0.95 Ha) - Menunggu Tracking GPS NEO-6M"
+        "status_validasi_geometri": "Contoh petak 20 × 30 m — menunggu pengukuran GPS"
       },
       "geometry": {
         "type": "Polygon",
         "coordinates": [
           [
             [
-              112.555657,
-              -7.886164
+              112.55610084,
+              -7.8866515
             ],
             [
-              112.5562,
-              -7.886089
+              112.55628049,
+              -7.88662669
             ],
             [
-              112.556706,
-              -7.886201
+              112.55624316,
+              -7.886358
             ],
             [
-              112.556762,
-              -7.886575
+              112.55606351,
+              -7.88638281
             ],
             [
-              112.556631,
-              -7.886874
-            ],
-            [
-              112.556088,
-              -7.886911
-            ],
-            [
-              112.555713,
-              -7.88678
-            ],
-            [
-              112.555619,
-              -7.886444
-            ],
-            [
-              112.555657,
-              -7.886164
+              112.55610084,
+              -7.8866515
             ]
           ]
         ]
@@ -678,55 +630,39 @@
       "properties": {
         "feature_type": "agricultural_plot",
         "plot_id": "argo_04",
-        "name": "Blok Argo-04 (Dusun Ngujung Timur)",
+        "name": "Petak Argo-04 (Dusun Ngujung Timur)",
         "dusun": "Dusun Ngujung",
         "desa": "Torongrejo",
-        "luas_ha": 1.5,
-        "luas_geodetik_ha": 1.4997,
+        "luas_ha": 0.06,
+        "luas_geodetik_ha": 0.06,
         "jenis_tanah": "Inceptisol",
         "firestore_path": "lahan/argo_04/telemetry",
         "sensor_node": "ESP32-BATU-04",
-        "status_validasi_geometri": "Placeholder Terkalibrasi Skala (1.50 Ha) - Menunggu Tracking GPS NEO-6M"
+        "status_validasi_geometri": "Contoh petak 20 × 30 m — menunggu pengukuran GPS"
       },
       "geometry": {
         "type": "Polygon",
         "coordinates": [
           [
             [
-              112.565123,
-              -7.88835
+              112.56571544,
+              -7.88893549
             ],
             [
-              112.565631,
-              -7.888294
+              112.56589571,
+              -7.88891562
             ],
             [
-              112.566383,
-              -7.888369
+              112.56586581,
+              -7.88864601
             ],
             [
-              112.566515,
-              -7.888725
+              112.56568554,
+              -7.88866588
             ],
             [
-              112.56644,
-              -7.889213
-            ],
-            [
-              112.565894,
-              -7.889288
-            ],
-            [
-              112.565254,
-              -7.889231
-            ],
-            [
-              112.565085,
-              -7.888856
-            ],
-            [
-              112.565123,
-              -7.88835
+              112.56571544,
+              -7.88893549
             ]
           ]
         ]

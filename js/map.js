@@ -1,12 +1,12 @@
 /**
- * map.js — Leaflet Map with Esri World Imagery / CARTO Dark + Official BIG & AgriSense Plots
+ * map.js — Leaflet Map with Esri World Imagery / OpenStreetMap (dark style) + Official BIG & AgriSense Plots
  * 
  * Renders an interactive GIS map centered on Desa Torongrejo, Kota Batu.
  * Supports:
  * - Official BIG boundary (dashed green stroke, non-interactive)
  * - 4 interactive agricultural plot polygons with selection & flyToBounds
  * - Landmark marker for Kantor Desa Torongrejo
- * - Dual basemap toggle (Esri Satellite & CARTO Dark)
+ * - Dual basemap toggle (Esri Satellite & OpenStreetMap (dark style))
  * - Reset zoom to village boundary
  * - Live mouse coordinate tracking
  */
@@ -14,12 +14,14 @@
 // Fallback center of Desa Torongrejo, Kota Batu
 const DEFAULT_CENTER = [-7.8832, 112.5586];
 const DEFAULT_ZOOM = 14;
+// World Imagery coverage for the four Torongrejo plots ends at level 19.
+const MAX_ZOOM = 19;
 
 let map = null;
 let currentBasemap = 'esri';
 let esriSatelliteLayer = null;
 let esriLabelsLayer = null;
-let cartoDarkLayer = null;
+let darkStreetLayer = null;
 
 let villageBoundaryLayer = null;
 let plotsLayerGroup = null;
@@ -47,40 +49,54 @@ export function initMap(containerId) {
     mouseMoveCallbacks.length = 0;
   }
 
+  currentBasemap = 'esri';
   map = L.map(containerId, {
     center: DEFAULT_CENTER,
     zoom: DEFAULT_ZOOM,
-    zoomControl: false, // positioned custom or bottomright
+    zoomControl: false,
+    zoomSnap: 1,
+    maxZoom: MAX_ZOOM,
     attributionControl: true
   });
 
-  // Zoom control in bottom right to avoid HUD top bar
-  L.control.zoom({ position: 'bottomright' }).addTo(map);
+  const zoomIn = document.getElementById('btnZoomIn');
+  const zoomOut = document.getElementById('btnZoomOut');
+  function changeZoom(step) {
+    const center = map.getSize().divideBy(2);
+    map.setZoomAround(center, map.getZoom() + step);
+  }
+  zoomIn.onclick = () => changeZoom(1);
+  zoomOut.onclick = () => changeZoom(-1);
+  map.on('zoomend', () => {
+    zoomIn.disabled = map.getZoom() >= map.getMaxZoom();
+    zoomIn.title = zoomIn.disabled ? 'Batas detail peta tercapai' : 'Perbesar peta';
+    zoomOut.disabled = map.getZoom() <= map.getMinZoom();
+  });
 
   // 1. Esri World Imagery (Satellite)
   esriSatelliteLayer = L.tileLayer(
     'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     {
       attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
-      maxZoom: 19
+      maxZoom: MAX_ZOOM
     }
   );
 
   esriLabelsLayer = L.tileLayer(
     'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
     {
-      maxZoom: 19,
+      maxZoom: MAX_ZOOM,
       opacity: 0.7
     }
   );
 
-  // 2. CARTO Dark (Peta Vektor Gelap)
-  cartoDarkLayer = L.tileLayer(
-    'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  // 2. OpenStreetMap (dark style) (Peta Vektor Gelap)
+  darkStreetLayer = L.tileLayer(
+    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-      subdomains: 'abcd',
-      maxZoom: 19
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      className: 'dark-street-tiles',
+      maxZoom: MAX_ZOOM
     }
   );
 
@@ -106,20 +122,20 @@ export function initMap(containerId) {
 }
 
 /**
- * Toggle basemap between 'esri' and 'carto'.
- * @param {'esri'|'carto'} type
+ * Toggle basemap between 'esri' and 'dark'.
+ * @param {'esri'|'dark'} type
  */
 export function setBasemap(type) {
   if (!map) return;
   if (type === currentBasemap) return;
 
-  if (type === 'carto') {
+  if (type === 'dark') {
     if (map.hasLayer(esriSatelliteLayer)) map.removeLayer(esriSatelliteLayer);
     if (map.hasLayer(esriLabelsLayer)) map.removeLayer(esriLabelsLayer);
-    cartoDarkLayer.addTo(map);
-    currentBasemap = 'carto';
+    darkStreetLayer.addTo(map);
+    currentBasemap = 'dark';
   } else {
-    if (map.hasLayer(cartoDarkLayer)) map.removeLayer(cartoDarkLayer);
+    if (map.hasLayer(darkStreetLayer)) map.removeLayer(darkStreetLayer);
     esriSatelliteLayer.addTo(map);
     esriLabelsLayer.addTo(map);
     currentBasemap = 'esri';
@@ -199,7 +215,7 @@ export async function loadGis(urls = {}) {
       villageBoundaryLayer = L.geoJSON(villageFeature, {
         interactive: false,
         style: {
-          color: '#10B981',
+          color: '#ffe599',
           weight: 2,
           dashArray: '6, 6',
           opacity: 0.9,
@@ -246,7 +262,7 @@ export async function loadGis(urls = {}) {
               });
 
               // Tooltip on hover
-              lyr.bindTooltip(`<strong>${props.name || plotId}</strong><br>${props.luas_ha || '--'} Ha &bull; ${props.jenis_tanah || '--'}`, {
+              lyr.bindTooltip(`<strong>${props.name || plotId}</strong><br>${Math.round(props.luas_ha * 10000).toLocaleString('id-ID')} m² &bull; ${props.jenis_tanah || '--'}`, {
                 className: 'plot-tooltip',
                 sticky: true
               });
@@ -269,7 +285,7 @@ export async function loadGis(urls = {}) {
               fillOpacity: 0.9
             });
 
-            marker.bindTooltip(`🏛️ <strong>${props.name || 'Kantor Desa'}</strong><br>${props.address || ''}`, {
+            marker.bindTooltip(`<strong>${props.name || 'Kantor Desa'}</strong><br>${props.address || ''}`, {
               className: 'landmark-tooltip',
               direction: 'top'
             });
@@ -283,8 +299,8 @@ export async function loadGis(urls = {}) {
     // 5. Fit bounds to village boundary
     if (villageBounds && villageBounds.isValid()) {
       map.fitBounds(villageBounds, {
-        padding: [30, 30],
-        maxZoom: 15
+        padding: [24, 32],
+        maxZoom: 17
       });
     } else {
       map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
@@ -313,7 +329,7 @@ function getPlotStyle(isSelected) {
       weight: 4,
       opacity: 1.0,
       fillColor: '#10B981',
-      fillOpacity: 0.50
+      fillOpacity: 0.18
     };
   }
   return {
@@ -329,7 +345,7 @@ function getPlotStyle(isSelected) {
  * Select a plot by ID, mark its polygon, fly to it, and notify listeners.
  * @param {string} plotId
  */
-export function selectPlot(plotId) {
+export function selectPlot(plotId, { zoom = true } = {}) {
   selectedPlotId = plotId;
 
   // Update styles for all plots
@@ -340,26 +356,13 @@ export function selectPlot(plotId) {
   const selectedLayer = plotLayersMap.get(plotId);
   const selectedFeature = plotFeaturesMap.get(plotId);
 
-  if (selectedLayer && map) {
+  if (zoom && selectedLayer && map) {
     const bounds = selectedLayer.getBounds();
     if (bounds && bounds.isValid()) {
-      // Calculate responsive padding for left/right HUD panels
-      let paddingTL = [340, 80];
-      let paddingBR = [340, 60];
-
-      if (window.innerWidth < 768) {
-        paddingTL = [20, 70];
-        paddingBR = [20, 240];
-      } else if (window.innerWidth < 1024) {
-        paddingTL = [280, 80];
-        paddingBR = [280, 60];
-      }
-
-      map.flyToBounds(bounds, {
-        paddingTopLeft: paddingTL,
-        paddingBottomRight: paddingBR,
-        maxZoom: 17,
-        duration: 0.9
+      map.fitBounds(bounds, {
+        padding: [24, 32],
+        maxZoom: MAX_ZOOM,
+        animate: false
       });
     }
   }
@@ -375,8 +378,8 @@ export function resetView() {
   if (!map) return;
   if (villageBounds && villageBounds.isValid()) {
     map.flyToBounds(villageBounds, {
-      padding: [30, 30],
-      maxZoom: 15,
+      padding: [24, 32],
+      maxZoom: 17,
       duration: 0.8
     });
   } else {
